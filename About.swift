@@ -3,8 +3,8 @@ import SwiftUI
 /// 정보 창에 보일 개발자 소개와 저장소. 여기 세 줄만 채우면 된다. 비워 둔 것은 창에 보이지 않는다.
 struct AboutInfo {
     var introduction = ""       // 개발자 소개. 여러 줄이어도 된다
-    var github = ""             // "https://github.com/이름"
-    var repository = ""         // "이름/저장소". 최신 버전 확인에 쓴다
+    var github = "https://github.com/Amylo-jh"              // "https://github.com/이름"
+    var repository = "Amylo-jh/non-stop-sound"              // "이름/저장소". 업데이트에도 쓴다
 
     static let current = AboutInfo()
 
@@ -23,8 +23,9 @@ struct AboutInfo {
         return repository
     }
 
-    /// 새 버전을 받는 페이지. GitHub의 답과 상관없이 늘 우리 저장소의 주소다.
-    var releasePage: URL? { project.flatMap { URL(string: "https://github.com/\($0)/releases/latest") } }
+    /// GitHub의 답과 상관없이 늘 우리 저장소의 주소다.
+    var page: URL? { project.flatMap { URL(string: "https://github.com/\($0)") } }
+    func releasePage(_ version: String) -> URL? { page?.appendingPathComponent("releases/tag/v\(version)") }
 
     static func selfTest() -> Bool {
         var ok = true
@@ -40,7 +41,7 @@ struct AboutInfo {
               "GitHub이 아닌 주소는 보이지 않는다")
         check(project("some-one/my.app_1") != nil && ["", "a", "a/", "/a", "a/b/c", "a/..", "a b/c", "a/b?x", "a/b#c", "가/나"].allSatisfy { project($0) == nil },
               "이름/저장소 꼴만 저장소로 본다")
-        check(AboutInfo(repository: "a/b").releasePage?.absoluteString == "https://github.com/a/b/releases/latest" && AboutInfo().releasePage == nil,
+        check(AboutInfo(repository: "a/b").releasePage("1.2.0")?.absoluteString == "https://github.com/a/b/releases/tag/v1.2.0" && AboutInfo(repository: "").releasePage("1.2.0") == nil,
               "새 버전 주소는 정한 저장소로만 만든다")
         let now = AboutInfo.current
         check((now.github.isEmpty || now.link != nil) && (now.repository.isEmpty || now.project != nil), "채워 둔 주소와 저장소의 꼴이 맞다")
@@ -51,7 +52,7 @@ struct AboutInfo {
 /// 정보 창의 내용.
 struct AboutView: View {
     @ObservedObject var settings: Settings
-    @ObservedObject var model: ViewModel
+    @ObservedObject var updater: Updater
     unowned let app: AppDelegate
 
     var body: some View {
@@ -64,9 +65,15 @@ struct AboutView: View {
                 Text("버전 \(AppDelegate.version) (빌드 \(AppDelegate.build))").foregroundStyle(.secondary).textSelection(.enabled)
             }
             if !info.introduction.isEmpty { introduction(info.introduction) }
-            if let link = info.link {
-                Button { app.openLink(link) } label: { Label("GitHub", systemImage: "arrow.up.right.square") }
-                    .help(link.absoluteString)
+            HStack(spacing: 10) {
+                if let page = info.page, let project = info.project {
+                    Button { app.openLink(page) } label: { Text("github.com/\(project)").underline().foregroundStyle(Color.accentColor) }
+                        .buttonStyle(.plain).help("저장소 열기").accessibilityLabel("GitHub 저장소")
+                }
+                if let link = info.link {
+                    Button { app.openLink(link) } label: { Image(systemName: "person.crop.circle").font(.title3).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).help("개발자의 GitHub: \(link.absoluteString)").accessibilityLabel("개발자의 GitHub 프로필")
+                }
             }
             if info.project != nil { release }
             Text("MIT 라이선스").font(.caption).foregroundStyle(.secondary)
@@ -88,13 +95,11 @@ struct AboutView: View {
 
     private var release: some View {
         VStack(spacing: 8) {
-            Button("최신 버전 확인") { app.checkRelease() }.disabled(model.release == .checking)
-            if model.release != .idle {
-                Text(model.release.text).font(.callout).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Button("최신 버전 확인") { updater.check() }.disabled(updater.result == .checking || updater.stage.isWorking)
+            if updater.result != .idle, updater.result.version == nil {
+                Text(updater.result.text).font(.callout).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
-            if case .newer = model.release {
-                Button("새 버전 보기") { app.openRelease() }.buttonStyle(.borderedProminent)
-            }
+            if updater.found != nil || updater.stage != .idle { UpdateOffer(updater: updater, app: app) }
         }
     }
 }

@@ -9,7 +9,7 @@ enum QueueEnd: String, CaseIterable {
 
 /// 사용자가 직접 멈췄거나 플레이리스트가 끝나서, 다시 틀지 않고 기다리는 상태를 정하는 규칙.
 struct Hold {
-    enum Reason: Equatable {
+    enum Reason: String {
         case owner, ended, stuck
 
         var title: String {
@@ -146,6 +146,9 @@ struct Hold {
         tryingSince = nil
         tried = 0
     }
+
+    /// 앱을 다시 켜기 전에 멈춰 둔 상태를 이어받는다.
+    mutating func restore(_ why: Reason) { reason = why }
 
     /// 자동 전환을 쉰다. 멈춰 둔 상태는 남긴다.
     mutating func idle() {

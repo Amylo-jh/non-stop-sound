@@ -182,7 +182,6 @@ final class ViewModel: ObservableObject {
     @Published var overDetails = false         // 그 줄 위에 포인터가 있는지
     @Published var showDetails = false         // 앱별 세부 설정을 펼쳤는지
     @Published var overAbout = false           // 왼쪽 아래 정보 줄 위에 포인터가 있는지
-    @Published var release = ReleaseCheck.idle
     @Published var needsRestart = false
     @Published var login = false
     var pointerOverSounds = false

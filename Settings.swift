@@ -106,6 +106,24 @@ final class Settings: ObservableObject {
         Log.shared.add("잠시 끄기 시작 (\(Power.clock(end))까지)")
     }
 
+    /// 앱이 스스로 다시 켜질 때, 멈춰 둔 까닭을 새로 켜진 앱에 넘긴다. 2분이 지났으면 쓰지 않는다.
+    func keepHold(_ reason: Hold.Reason?) {
+        defaults.set(reason.map { ["why": $0.rawValue, "at": Date()] as [String: Any] }, forKey: "keptHold")
+    }
+
+    func takeHold() -> Hold.Reason? {
+        defer { defaults.removeObject(forKey: "keptHold") }
+        guard let kept = defaults.dictionary(forKey: "keptHold"), let at = kept["at"] as? Date, abs(at.timeIntervalSinceNow) < 120 else { return nil }
+        return (kept["why"] as? String).flatMap(Hold.Reason.init)
+    }
+
+    /// 마지막으로 소리 측정이 허용됐던 빌드. 지금 빌드와 다르면 업데이트하면서 권한이 풀린 것이다.
+    var grantedBuild: String? {
+        get { defaults.string(forKey: "grantedBuild") }
+        set { if grantedBuild != newValue { defaults.set(newValue, forKey: "grantedBuild") } }
+    }
+    var lostByUpdate: Bool { !meterGranted && grantedBuild != nil && grantedBuild != AppDelegate.build }
+
     /// 직접 켜거나 끈 것을 알린다.
     var onSwitch: (() -> Void)?
 
@@ -156,6 +174,7 @@ final class Settings: ObservableObject {
         MeterPermission.refresh()
         let granted = MeterPermission.isGranted
         if meterGranted != granted { meterGranted = granted }
+        if granted { grantedBuild = AppDelegate.build }
 
         let current = Audio.currentOutput()?.uid
         var found = Audio.outputDevices().sorted { ($0.name, $0.uid) < ($1.name, $1.uid) }

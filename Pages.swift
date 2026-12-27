@@ -3,6 +3,7 @@ import SwiftUI
 /// 앱의 창. 처음에는 간단한 설정을, 그 뒤로는 모든 기능을 화면별로 보인다.
 struct MainView: View {
     @ObservedObject var settings: Settings
+    @ObservedObject var updater: Updater
     @ObservedObject var model: ViewModel
     unowned let app: AppDelegate
 
@@ -20,6 +21,9 @@ struct MainView: View {
                     HStack {
                         Label(page.title, systemImage: page.icon).fixedSize()
                         Spacer()
+                        if page == .general && updater.found != nil {
+                            Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor).accessibilityLabel("새 버전 있음")
+                        }
                         if page == .status && model.needsAttention {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .foregroundStyle(Color.orange)
@@ -354,6 +358,7 @@ private struct GeneralPage: View {
         Section {
             Toggle("로그인할 때 자동 실행", isOn: Binding(get: { model.login }, set: { _ in app.toggleLogin() }))
         }
+        if AboutInfo.current.project != nil { UpdateSection(updater: app.updater, app: app) }
         if !AppIcon.available.isEmpty {
             Section {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 12) {
@@ -366,7 +371,7 @@ private struct GeneralPage: View {
             }
         }
         Section {
-            LabeledContent("버전", value: AppDelegate.version)
+            LabeledContent("버전", value: "\(AppDelegate.version) (빌드 \(AppDelegate.build))")
             LabeledContent("도움말") { Button("사용법") { app.showGuide() } }
         }
         Section {
@@ -404,6 +409,10 @@ private struct ChromeSteps: View {
     static let text = "1. 크롬 주소창에 chrome://extensions 를 입력하고 오른쪽 위 개발자 모드를 켭니다.\n2. 아래 버튼으로 연 폴더를 그 페이지로 끌어다 놓습니다.\n3. 30초쯤 안에 '연결됨'으로 바뀝니다."
 
     var body: some View {
+        if !Place.hasChrome {
+            Text("이 앱은 Google Chrome에서 연 YouTube Music을 다룹니다. 먼저 크롬을 설치해 주세요.").fixedSize(horizontal: false, vertical: true)
+            Button("크롬 받는 페이지 열기") { app.openLink(Place.chromePage) }
+        }
         Text(Self.text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         Button("확장 프로그램 폴더 보기") { app.revealExtension() }
     }

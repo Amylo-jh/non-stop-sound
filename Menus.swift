@@ -64,6 +64,12 @@ extension AppDelegate {
                 ? ActionItem("⚠️ 소리 측정이 허용됐습니다. 앱 다시 켜기") { [weak self] in self?.restart() }
                 : ActionItem("⚠️ 다른 앱 소리를 감지하려면 소리 측정 허용하기…") { [weak self] in self?.openPrivacy() })
         }
+        if let version = updater.found {
+            var choices = [ActionItem("변경 내용 보기") { [weak self] in self?.openRelease(version) },
+                           ActionItem("이 버전 건너뛰기", usable: !updater.stage.isWorking) { [weak self] in self?.updater.skip() }]
+            if updater.canInstall { choices.insert(ActionItem("설치", usable: !updater.stage.isWorking) { [weak self] in self?.updater.install() }, at: 0) }
+            items.append(.submenu("새 버전 \(version)", choices))
+        }
         items.append(.separator())
         items += playbackItems()
         items.append(.separator())
@@ -214,21 +220,11 @@ extension AppDelegate {
 
     func showAbout() {
         front()
-        if model.release != .checking { model.release = .idle }
         if !aboutWindow.isVisible { aboutWindow.center() }
         aboutWindow.makeKeyAndOrderFront(nil)
     }
 
-    func checkRelease() {
-        guard model.release != .checking, let project = AboutInfo.current.project else { return }
-        model.release = .checking
-        ReleaseCheck.ask(project, current: Self.version) { [weak self] result in
-            self?.model.release = result
-            Log.shared.add("최신 버전 확인: \(result.text)")
-        }
-    }
-
-    func openRelease() { AboutInfo.current.releasePage.map(openLink) }
+    func openRelease(_ version: String) { AboutInfo.current.releasePage(version).map(openLink) }
 
     func showChromeGuide() {
         front()
@@ -278,6 +274,9 @@ extension AppDelegate {
 
     플레이리스트가 끝날 때
     처음부터 다시 재생합니다. 재생 화면이나 메뉴에서 '멈추고 알려 주기'로 바꿀 수 있습니다.
+
+    업데이트
+    일반 화면에서 새 버전을 자동으로 설치할지, 알려만 줄지, 확인하지 않을지 고릅니다. 업데이트한 뒤에는 소리 측정 권한을 다시 허용해야 합니다.
 
     잘 안 될 때
     도움말 > 연결 및 권한 상태에서 문제와 할 일을 확인하세요. 다른 앱 소리에 음악이 멈추지 않으면 소리 측정 권한부터 보세요. 허용한 뒤에는 앱을 다시 켜야 합니다.

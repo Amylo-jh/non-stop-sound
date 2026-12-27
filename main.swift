@@ -7,10 +7,11 @@ if CommandLine.arguments.contains("--self-test") {
     let passed = [Switcher.selfTest(), Log.selfTest(), Power.selfTest(), StatusFacts.selfTest(),
                   Reading.selfTest(), SoundLog.selfTest(), Activity.selfTest(), SoundOrder.selfTest(),
                   AppIcon.selfTest(), Hold.selfTest(), Sensitivity.selfTest(), Preview.selfTest(), Notice.selfTest(), ExtensionUpdate.selfTest(),
-                  ReleaseCheck.selfTest(), LaunchNotice.selfTest(), AboutInfo.selfTest()]
+                  ReleaseCheck.selfTest(), LaunchNotice.selfTest(), Place.selfTest(), UpdateSchedule.selfTest(), Updater.selfTest(), Installer.selfTest(), AboutInfo.selfTest()]
     exit(passed.contains(false) ? 1 : 0)
 }
 if CommandLine.arguments.contains("--icons") { AppIcon.all.forEach { print($0.file) }; exit(0) }      // build.sh가 쓴다
+if let i = CommandLine.arguments.firstIndex(of: "--finish-update") { exit(Installer.finish(Array(CommandLine.arguments[(i + 1)...]))) }
 if CommandLine.arguments.contains("--permission") { exit(MeterPermission.ask().rawValue) }
 if CommandLine.arguments.contains("--list") {
     for d in Audio.outputDevices() { print("출력 기기:", d.name, d.kind.rawValue, d == Audio.currentOutput() ? "(현재)" : "") }
@@ -22,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private static let musicAppID = "com.google.Chrome.app.cinhimbnkkaeohfgghhklpknlkffjgod"
 
     let settings = Settings()
+    let updater = Updater()
     private let bridge = Bridge()
     private let listener = Listener()
     private var switcher = Switcher()
@@ -46,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                                  font: .monospacedSystemFont(ofSize: 11, weight: .regular),
                                                  button: "내보내기…") { [weak self] in self?.exportLog() }
     private(set) lazy var aboutWindow: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: AboutView(settings: settings, model: model, app: self)))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: AboutView(settings: settings, updater: updater, app: self)))
         window.title = "Non-Stop Sound 정보"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
@@ -66,16 +68,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var barNow = ""
     private var deaf = false
     private let notice = NoticePlayer()
-    private var noticePreviewAt = Date.distantPast
+    private var flash: (icon: String, title: String, since: Date)?      // 멈춰 두기와 상관없이 잠깐 보이는 알림
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-    static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+    /// 만든 때(UTC+9). "20261228_0204"
+    static let build = Bundle.main.object(forInfoDictionaryKey: "NSSBuild") as? String ?? "?"
     /// 지금 소리가 나는 앱들. 소리를 확인하지 않는 동안에는 nil이다.
     private(set) var sounding: [SoundingApp]?
     private var lastLog = ""
     private var noted: [String: String] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let view = NSHostingController(rootView: MainView(settings: settings, model: model, app: self))
+        guard Place.isReady else { return Place.askToMove() }
+        let view = NSHostingController(rootView: MainView(settings: settings, updater: updater, model: model, app: self))
         view.sizingOptions = [.minSize]
         window = NSWindow(contentViewController: view)
         window.title = "Non-Stop Sound"
@@ -106,7 +110,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settings.onNotice = { [weak self] in self?.showBar() }
         settings.onSwitch = { [weak self] in self?.release("자동 전환을 껐다 켬") }
         settings.onQueueEnd = { [weak self] in self?.queueEndChanged() }
+        if ExtensionUpdate.install() { Log.shared.add("크롬 확장 프로그램 폴더를 새로 넣음: \(ExtensionUpdate.installedVersion() ?? "?")") }
         bridge.start()
+        updater.onFound = { [weak self] in self?.flash = ("arrow.down.circle.fill", "새 버전 \($0)", Date()); self?.showBar() }
+        updater.start()
+        updater.onReady = { [weak self] in self?.replaceSelf(with: $0) }
+        if let reason = settings.takeHold() { hold.restore(reason); Log.shared.add("음악을 멈춰 둔 채로 이어감: " + reason.why) }
+        // 업데이트를 맡은 쪽이 이것을 보고 쓰던 앱을 지운다. 켜지자마자 죽지 않는지 보려고 조금 뒤에 알린다.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { try? Self.version.write(to: UpdateFiles.started, atomically: true, encoding: .utf8) }
         let t = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
@@ -127,6 +138,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if Date().timeIntervalSince(refreshedAt) > 1 {
             refreshedAt = Date()
             settings.refresh(chromeConnected: bridge.music != nil)
+            bridge.installHost()
+            updater.tick(quiet: canRestartQuietly)
             note("chrome", "크롬 확장 프로그램 " + (settings.chromeConnected ? "연결됨" : "연결 안 됨"))
             note("meter", "소리 측정 권한: " + MeterPermission.current.text)
             for (key, skipped) in limiter.expired(now: Date()) { Log.shared.add("\(key): 1분 동안 비슷한 기록 \(skipped)줄을 줄였습니다") }
@@ -271,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let result = change(&hold)
         if let reason = hold.reason, reason != before {
             heldAt = Date()
-            noticePreviewAt = .distantPast
+            flash = nil
             Log.shared.add("음악을 멈춰 둠: " + reason.why)
         } else if before != nil, hold.reason == nil {
             Log.shared.add("음악 멈춰 두기 끝: " + why)
@@ -379,9 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         var (icon, title) = activityNow.bar(deaf: deaf, heldFor: Date().timeIntervalSince(heldAt))
         var since = heldAt
-        if title.isEmpty, Date().timeIntervalSince(noticePreviewAt) < Notice.length {
-            (icon, title, since) = (Activity.held(.owner).icon, Hold.Reason.owner.title, noticePreviewAt)
-        }
+        if title.isEmpty, let flash, Date().timeIntervalSince(flash.since) < Notice.length { (icon, title, since) = flash }
         let color = title.isEmpty || !settings.noticeColored ? nil : RGB(settings.noticeColor)
         let look = title.isEmpty ? icon : "\(icon) \(title) \(color?.hex ?? "") \(since.timeIntervalSince1970)"
         guard barNow != look else { return }
@@ -402,7 +413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// 음악은 그대로 두고 메뉴 막대 알림만 보여 준다.
     func previewNotice() {
-        noticePreviewAt = Date()
+        flash = (Activity.held(.owner).icon, Hold.Reason.owner.title, Date())
         showBar()
     }
 
@@ -455,7 +466,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let facts = StatusFacts(connected: music != nil, outdated: update == .manual, open: music?.open ?? false, hasSong: music?.hasSong ?? false,
                                 blocked: music?.blocked ?? false, granted: MeterPermission.isGranted, output: output?.name,
                                 chosen: settings.allows(output), setupDone: settings.setupDone,
-                                power: settings.shownPower, needsRestart: MeterPermission.needsRestart, readings: readings)
+                                power: settings.shownPower, needsRestart: MeterPermission.needsRestart,
+                                updated: settings.lostByUpdate, hasChrome: music != nil || Place.hasChrome, readings: readings)
         set(\.lines, facts.lines)
         set(\.needsAttention, facts.needsAttention)
         set(\.activity, activityNow)
@@ -492,6 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func perform(_ fix: StatusFix) {
         switch fix {
+        case .chrome: openLink(Place.chromePage)
         case .privacy: openPrivacy()
         case .restart: restart()
         case .music: openMusic()
@@ -511,6 +524,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         process.arguments = ["-c", "for i in $(seq 100); do kill -0 \"$1\" 2>/dev/null || exec open \"$2\"; sleep 0.1; done",
                              "sh", String(getpid()), Bundle.main.bundlePath]
         do { try process.run() } catch { return Log.shared.add("다시 켜지 못함. 직접 종료하고 켜 주세요") }
+        settings.keepHold(hold.reason)
+        quit()
+    }
+
+    /// 저절로 업데이트해도 되는 때. 다른 소리를 듣는 중에 다시 켜면 권한이 풀려 음악이 겹쳐 나온다.
+    private var canRestartQuietly: Bool {
+        guard !window.isVisible, preview == nil else { return false }
+        switch activityNow {
+        case .setup, .holding, .resuming: return false
+        default: return true
+        }
+    }
+
+    private func replaceSelf(with update: PreparedUpdate) {
+        guard Installer.hand(update) else { return updater.fail(update.version, "바꾸는 일을 시작하지 못했습니다.") }
+        Log.shared.add("업데이트 설치: \(Self.version)에서 \(update.version)으로 바꾸고 다시 켭니다")
+        settings.keepHold(hold.reason)
         quit()
     }
 

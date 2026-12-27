@@ -57,7 +57,7 @@ final class TextWindow: NSObject {
 
 /// 상태 화면에서 문제 옆에 두는 버튼.
 enum StatusFix: String {
-    case privacy = "설정 열기", restart = "다시 켜기", music = "YouTube Music 열기", devices = "기기 고르기", playback = "재생 화면"
+    case chrome = "크롬 받기", privacy = "설정 열기", restart = "다시 켜기", music = "YouTube Music 열기", devices = "기기 고르기", playback = "재생 화면"
 }
 
 struct StatusLine: Identifiable, Equatable {
@@ -81,6 +81,8 @@ struct StatusFacts {
     var setupDone = false
     var power = Power.on
     var needsRestart = false
+    var updated = false                 // 업데이트하면서 권한이 풀렸는지
+    var hasChrome = true
     var readings: [Reading] = []        // 지금 출력을 열어 둔 앱들
 
     /// 왼쪽 목록에 경고를 붙일지. 직접 끄거나 다른 기기를 쓰는 것은 문제가 아니다.
@@ -91,6 +93,8 @@ struct StatusFacts {
         result.append(connected
             ? StatusLine(id: "크롬 확장 프로그램", ok: !outdated, value: outdated ? "연결됨, 새로고침 필요" : "연결됨",
                          advice: outdated ? ExtensionUpdate.steps : nil)
+            : !hasChrome ? StatusLine(id: "크롬 확장 프로그램", ok: false, value: "Google Chrome이 없음",
+                                      advice: "이 앱은 크롬에서 연 YouTube Music을 다룹니다. 크롬을 설치한 뒤 아래 순서대로 확장 프로그램을 추가해 주세요.", fixes: [.chrome])
             : StatusLine(id: "크롬 확장 프로그램", ok: false, value: "연결 안 됨",
                          advice: "크롬이 켜져 있는지 확인하고, 처음이면 아래 순서대로 추가해 주세요."))
         let music = "YouTube Music"
@@ -110,7 +114,7 @@ struct StatusFacts {
             // 없으면 앱이 하는 일의 절반이 멈추므로 맨 위에 둔다.
             result.insert(StatusLine(id: "소리 측정 권한", ok: false, value: needsRestart ? "허용됨, 아직 적용 안 됨" : "허용되지 않음",
                                      advice: needsRestart ? "앱을 다시 켜면 다른 앱 소리에도 음악을 멈춥니다."
-                                        : "지금은 다른 앱에서 소리가 나도 음악을 멈추지 못하고, 민감도 설정도 쓰이지 않습니다. 시스템 설정의 '시스템 오디오 녹음'에서 Non-Stop Sound를 켠 뒤 다시 켜기를 눌러 주세요. 이미 켜져 있으면 껐다 켜 주세요.",
+                                        : (updated ? "앱을 업데이트하면서 macOS가 권한을 풀었습니다. " : "") + "지금은 다른 앱에서 소리가 나도 음악을 멈추지 못하고, 민감도 설정도 쓰이지 않습니다. 시스템 설정의 '시스템 오디오 녹음'에서 Non-Stop Sound를 켠 뒤 다시 켜기를 눌러 주세요. 이미 켜져 있으면 껐다 켜 주세요.",
                                      fixes: needsRestart ? [.restart] : [.privacy, .restart]), at: 0)
         }
         if let output {
@@ -159,6 +163,10 @@ struct StatusFacts {
         allowed.granted = false
         allowed.needsRestart = true
         check(allowed.lines[0].fixes == [.restart], "허용한 뒤에는 다시 켜기만 남긴다")
+        var updated = bad
+        updated.updated = true
+        updated.hasChrome = false
+        check(updated.lines[0].advice?.hasPrefix("앱을 업데이트하면서") == true && updated.lines[1].fixes == [.chrome], "업데이트로 풀린 것과 크롬이 없는 것을 알려 준다")
         check(bad.lines[2].value == "확인할 수 없음", "연결되지 않으면 음악 상태를 추측하지 않는다")
         return ok
     }

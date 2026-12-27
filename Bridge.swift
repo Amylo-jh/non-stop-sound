@@ -22,13 +22,14 @@ final class Bridge {
     private static let hostName = "local.nonstopsound"
     private static let support = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support")
-    private static let folder = support.appendingPathComponent("NonStopSound")
+    static let folder = support.appendingPathComponent("NonStopSound")
     private static let socketPath = folder.appendingPathComponent("bridge.sock").path
 
     private var client: Int32 = -1            // 메인 스레드에서만 쓴다
     private var state: MusicState?
     private(set) var stateAt = Date.distantPast
     private var lastSent = ""
+    private var hostInstalled = false
     private var sentAt = Date.distantPast
 
     /// 최근에 소식이 온 경우에만 값이 있다.
@@ -37,7 +38,7 @@ final class Bridge {
     func start() {
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true,
                                                  attributes: [.posixPermissions: 0o700])
-        Self.installHostManifest()
+        installHost()
         unlink(Self.socketPath)
         let server = socket(AF_UNIX, SOCK_STREAM, 0)
         guard server >= 0, Self.withAddress({ bind(server, $0, $1) }) == 0,
@@ -119,10 +120,13 @@ final class Bridge {
         }
     }
 
+    /// 크롬을 앱보다 나중에 설치할 수 있으므로, 쓸 때까지 다시 해 본다.
+    func installHost() { if !hostInstalled { hostInstalled = Self.installHostManifest() } }
+
     /// 크롬에게 확장이 어떤 프로그램과 통신할 수 있는지 알려 주는 파일.
-    private static func installHostManifest() {
+    private static func installHostManifest() -> Bool {
         let chrome = support.appendingPathComponent("Google/Chrome")
-        guard FileManager.default.fileExists(atPath: chrome.path), let path = Bundle.main.executablePath else { return }
+        guard FileManager.default.fileExists(atPath: chrome.path), let path = Bundle.main.executablePath else { return false }
         let folder = chrome.appendingPathComponent("NativeMessagingHosts")
         let manifest: [String: Any] = [
             "name": hostName, "description": "Non-Stop Sound", "path": path, "type": "stdio",
@@ -132,8 +136,10 @@ final class Bridge {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .withoutEscapingSlashes])
                 .write(to: folder.appendingPathComponent("\(hostName).json"), options: .atomic)
+            return true
         } catch {
             NSLog("Non-Stop Sound: 크롬 연결 파일을 쓰지 못했습니다 (\(error))")
+            return false
         }
     }
 

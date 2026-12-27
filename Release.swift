@@ -1,6 +1,6 @@
 import Foundation
 
-/// GitHub에 공개된 최신 버전을 확인한 결과. 사용자가 버튼을 누를 때만 확인한다.
+/// GitHub에 공개된 최신 버전을 확인한 결과.
 enum ReleaseCheck: Equatable {
     case idle, checking
     case latest                 // 지금 쓰는 것이 최신이다
@@ -21,6 +21,8 @@ enum ReleaseCheck: Equatable {
         }
     }
 
+    var version: String? { if case .newer(let version) = self { return version } else { return nil } }
+
     /// "1.10"이나 "v1.10"을 숫자로. 버전이 아니면 nil이다.
     static func numbers(_ text: String) -> [Int]? {
         let parts = text.drop { $0 == "v" || $0 == "V" }.split(separator: ".", omittingEmptySubsequences: false)
@@ -34,6 +36,11 @@ enum ReleaseCheck: Equatable {
             if x != y { return x > y }
         }
         return false
+    }
+
+    static func isNewer(_ a: String, than b: String) -> Bool {
+        guard let a = numbers(a), let b = numbers(b) else { return false }
+        return isNewer(a, than: b)
     }
 
     /// GitHub의 답을 읽는다. 버전 이름만 쓰고 답에 든 주소는 쓰지 않는다.
@@ -89,7 +96,8 @@ extension ReleaseCheck {
             print("\(passed ? "ok  " : "FAIL") 최신 버전: \(label)")
             if !passed { ok = false }
         }
-        func newer(_ a: String, _ b: String) -> Bool { isNewer(numbers(a)!, than: numbers(b)!) }
+        func newer(_ a: String, _ b: String) -> Bool { isNewer(a, than: b) }
+        check(newer("v1.11.0", "1.10") && !newer("1.10", "1.11.0") && newer("1.11.10", "1.11.9") && !newer("x", "1.0"), "두 자리 버전과 세 자리 버전을 함께 비교한다")
         check(newer("1.10", "1.9") && !newer("1.9", "1.10") && newer("2.0", "1.99"), "숫자로 비교해 1.10이 1.9보다 새롭다")
         check(!newer("1.9.0", "1.9") && !newer("1.9", "1.9.0") && newer("1.9.1", "1.9"), "빠진 자리는 0으로 본다")
         check(numbers("v1.10") == [1, 10] && ["", "v", "1.", "1..2", "1.x", "1.9-beta", "최신", "١.٢", "99999999999999999999"].allSatisfy { numbers($0) == nil }, "버전이 아닌 이름은 읽지 않는다")
