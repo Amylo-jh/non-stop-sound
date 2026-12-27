@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Non-Stop Sound",
-  "version": "1.6",
+  "version": "1.7",
   "description": "YouTube Music 탭을 Non-Stop Sound 앱과 연결합니다.",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiaZYsiTqjjBmlUcVVOpciFAf/Wv3lrWnIVQacNXzTc6cuqvvpJ1r4iWvqYid+FGailbAs1RDhkA/ZNLu6iaYZK32NEwPP7eo9Ri19wvcpKF0lqXCFoFXMeCir8vlQDi80HNzE23P31PYAPFpOUQ33KoFRMgGCKR1hdoFhBTKcjeGuSEWQ06A1lktMvWnkpFKdwxKjQl0sNmDZUJGfws1MRxXbps25V+wBTy2h4JHz+XGDvnJjmU/toSoJK2A2Nb7c1TcrNusW4wTafzKZzOy1rbnXOvwSrEG57fSkJWX5wBqF0KtTmiUS0GvFy8ysTHrKo1JGJt0meLYSKfKT7/9AQIDAQAB",

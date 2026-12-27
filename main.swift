@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Log.shared.add("앱 시작 \(Self.version)")
         settings.applyLog()
         settings.onSwitch = { [weak self] in self?.release("자동 전환을 껐다 켬") }
+        settings.onQueueEnd = { [weak self] in self?.queueEndChanged() }
         bridge.start()
         let t = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
@@ -135,9 +136,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             : music.blocked ? "크롬이 자동 재생을 막음" : music.paused ? "멈춤" : "재생 중"), limited: "음악 탭")
 
         // 예전 확장은 멈춘 까닭을 알려 주지 않으므로 전처럼 계속 틀기만 한다.
+        let restarts = hold.restarts
         let step = music.version == nil ? .go : changeHold(leaving: "YouTube Music에서 재생함") {
-            $0.update(paused: music.paused, stop: music.why, wanted: switcher.musicShouldPlay, at: bridge.stateAt)
+            $0.update(paused: music.paused, stop: music.why, wanted: switcher.musicShouldPlay, at: bridge.stateAt,
+                      atEnd: settings.queueEnd, finished: music.finished ?? false, blocked: music.blocked)
         }
+        if hold.restarts > restarts { Log.shared.add("플레이리스트 끝: 다시 재생합니다" + (hold.tried > 1 ? " (잠깐만 나오고 또 끝나 \(hold.tried)번째)" : "")) }
+        if let from = music.restarted { note("restart", from == "first" ? "첫 곡부터 다시 재생함" : "첫 곡을 찾지 못했거나 시작되지 않아 마지막 곡을 다시 재생함") }
+        else { noted["restart"] = nil }
 
         // 크롬 소리는 탭을 구분할 수 있는 확장이 알려 준다.
         let running = Audio.runningSources().filter { !Self.isChrome($0.value.id) }
@@ -216,6 +222,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         _ = switcher.takeOver(now: Date())
         if bridge.music?.open == false { openMusic() }
         tick()
+    }
+
+    /// 끝나서 멈춰 둔 동안 다시 재생하기로 바꾸면 바로 적용한다. 다른 소리가 나고 있으면 그친 뒤에 튼다.
+    private func queueEndChanged() {
+        Log.shared.add("\(QueueEnd.label): \(settings.queueEnd.title)")
+        if settings.queueEnd == .restart, hold.reason == .ended { release("플레이리스트가 끝나면 다시 재생하기로 바꿈") }
     }
 
     private func watchOutput(_ now: OutputDevice?) {

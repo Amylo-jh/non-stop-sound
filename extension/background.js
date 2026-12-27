@@ -101,7 +101,8 @@ function pick(tabs) {
 
 // YouTube Music 페이지 안에서 실행된다.
 async function control(want, starting) {
-  // 페이지가 살아 있는 동안 기억한다. heard: 마지막으로 재생을 본 곡, us: 우리가 멈췄는지, first: 첫 곡부터 틀어 봤는지
+  // 페이지가 살아 있는 동안 기억한다. heard: 마지막으로 재생을 본 곡, us: 우리가 멈췄는지, first: 첫 곡부터 틀어 봤는지,
+  // restarted: 끝난 플레이리스트를 첫 곡(first)과 마지막 곡(last) 중 어디부터 다시 틀었는지
   const memory = window.__nonStopSound ??= { heard: null, us: false, first: false };
   const video = document.querySelector("video");
   const player = document.getElementById("movie_player");
@@ -110,12 +111,21 @@ async function control(want, starting) {
   const hasSong = Boolean(video && data.video_id && (video.currentSrc || video.src));
   const over = () => video.ended || player?.getPlayerState?.() === 0;
 
+  // 건너뛰거나 재생하지 못한 곡과 구분하려고, 끝난 곡이 실제로 끝까지 나왔는지 본다.
+  const finished = () => {
+    let sum = 0;
+    for (let i = 0; i < video.played.length; i++) sum += video.played.end(i) - video.played.start(i);
+    return video.duration > 0 && sum >= video.duration * 0.9;
+  };
+
   if (hasSong && !video.paused) Object.assign(memory, { heard: data.video_id, us: false, first: false });
+  if (hasSong && over() && !starting) memory.restarted = null;      // 다음에 또 끝날 때까지 남겨 앱이 놓치지 않게 한다
   let blocked = false;
   if (hasSong && want === "play" && starting && video.paused) {
     // 끝난 플레이리스트는 첫 곡부터 다시 튼다. 그래도 그대로면 마지막 곡이라도 튼다.
     const first = over() && !memory.first &&
       document.querySelector("ytmusic-player-queue ytmusic-player-queue-item ytmusic-play-button-renderer");
+    if (over()) memory.restarted = first ? "first" : "last";
     if (first) {
       memory.first = true;
       first.click();
@@ -137,7 +147,8 @@ async function control(want, starting) {
   const url = new URL("https://music.youtube.com/watch");
   url.searchParams.set("v", data.video_id ?? "");
   if (list) url.searchParams.set("list", list);
-  return { hasSong, paused: !video || video.paused, blocked, stop: why(), title: data.title ?? "", url: url.href };
+  return { hasSong, paused: !video || video.paused, blocked, stop: why(), finished: hasSong && over() && finished(),
+    restarted: memory.restarted ?? null, title: data.title ?? "", url: url.href };
 
   function why() {
     if (document.querySelector("ytmusic-you-there-renderer")?.checkVisibility()) return "asking";

@@ -10,6 +10,8 @@ struct MusicState: Decodable {
     let title: String
     var version: String? = nil      // 1.5까지의 확장은 보내지 않는다
     var stop: String? = nil         // 멈춰 있는 까닭 (Hold.Stop)
+    var finished: Bool? = nil       // 끝난 곡이 끝까지 나왔는지
+    var restarted: String? = nil    // 끝난 플레이리스트를 어느 곡부터 다시 틀었는지: first, last
 
     var why: Hold.Stop { stop.flatMap(Hold.Stop.init) ?? .unknown }
 }

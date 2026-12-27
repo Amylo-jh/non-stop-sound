@@ -30,6 +30,11 @@ final class Settings: ObservableObject {
     @Published var logFolder: String { didSet { defaults.set(logFolder, forKey: "logFolder"); applyLog() } }
     @Published var logLimit: Int { didSet { defaults.set(logLimit, forKey: "logLimit"); applyLog() } }                // MB
 
+    @Published var queueEnd: QueueEnd {               // 플레이리스트가 끝나면 할 일
+        didSet { defaults.set(queueEnd.rawValue, forKey: "queueEnd"); if queueEnd != oldValue { onQueueEnd?() } }
+    }
+    var onQueueEnd: (() -> Void)?
+
     @Published var page: Page { didSet { defaults.set(page.rawValue, forKey: "page") } }              // 마지막으로 본 화면
 
     @Published private(set) var icon: String? { didSet { defaults.set(icon, forKey: "icon") } }        // 고른 아이콘 파일
@@ -51,6 +56,7 @@ final class Settings: ObservableObject {
         logFolder = defaults.string(forKey: "logFolder") ?? Log.defaultFolder.path
         logLimit = defaults.object(forKey: "logLimit") as? Int ?? 5
         icon = defaults.string(forKey: "icon")
+        queueEnd = defaults.string(forKey: "queueEnd").flatMap(QueueEnd.init) ?? .restart
         page = defaults.string(forKey: "page").flatMap(Page.init) ?? .playback
         // 1.0에서 무시하도록 고른 앱을 옮긴다.
         if let old = defaults.dictionary(forKey: "ignored") as? [String: String] {

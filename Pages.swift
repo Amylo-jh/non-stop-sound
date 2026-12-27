@@ -130,6 +130,11 @@ private struct PlaybackPage: View {
             }
         }
         Section {
+            Picker(QueueEnd.label, selection: $settings.queueEnd) {
+                ForEach(QueueEnd.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+        }
+        Section {
             LabeledContent("YouTube Music") { Button("YouTube Music 열기") { app.openMusic() } }
         }
     }
