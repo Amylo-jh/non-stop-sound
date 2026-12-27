@@ -1,32 +1,49 @@
+import Accelerate
 import CoreAudio
 import Darwin
 import Foundation
 
+/// 소리 크기를 사람이 읽는 말로. 1.0이 낼 수 있는 가장 큰 소리(0 dB)다.
+func decibels(_ peak: Float) -> String {
+    peak < 0.00001 ? "무음" : "\(Int((20 * log10(peak)).rounded())) dB"
+}
+
+/// 측정 준비가 어느 단계에서 왜 실패했는지.
+struct MeterFailure: Error, Equatable {
+    let step: String
+    let status: OSStatus
+    var text: String { "\(step) 실패 (OSStatus \(status))" }
+}
+
 /// 한 프로세스의 출력 크기만 잰다. 소리는 저장하지도 내보내지도 않는다.
-/// 크롬은 영상을 멈춘 뒤에도 10초쯤 출력을 열어 두므로, 실제로 들리는 소리인지는 크기를 재야 알 수 있다.
+/// 크롬이나 Windows App은 조용할 때도 출력을 열어 두므로, 실제로 들리는 소리인지는 크기를 재야 알 수 있다.
 final class Meter {
     private final class Level {
         private let lock = NSLock()
-        private var lastLoud = Date.distantPast
-        func mark() { lock.lock(); lastLoud = Date(); lock.unlock() }
-        var isLoud: Bool { lock.lock(); defer { lock.unlock() }; return Date().timeIntervalSince(lastLoud) < 0.5 }
+        private var peak: Float = 0
+        func add(_ value: Float) { lock.lock(); peak = max(peak, value); lock.unlock() }
+        func take() -> Float { lock.lock(); defer { peak = 0; lock.unlock() }; return peak }
     }
 
     static let uidPrefix = "nonstopsound-meter-"
-    private static let threshold: Float = 0.0001   // 약 -80 dB
+    /// 약 -60 dB. 작은 말소리(대개 -50 dB보다 큼)보다 충분히 작고, 귀에 들리지 않는 잡음보다는 크다.
+    static let threshold: Float = 0.001
     private let level = Level()
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var aggregate = AudioObjectID(kAudioObjectUnknown)
     private var proc: AudioDeviceIOProcID?
 
-    var isLoud: Bool { level.isLoud }
+    static func isLoud(_ peak: Float) -> Bool { peak >= threshold }
 
-    init?(process: AudioObjectID) {
+    /// 지난번에 물어본 뒤로 가장 컸던 크기.
+    func takePeak() -> Float { level.take() }
+
+    init(process: AudioObjectID) throws {
         let description = CATapDescription(stereoMixdownOfProcesses: [process])
         description.uuid = UUID()
         description.isPrivate = true
         description.muteBehavior = .unmuted
-        guard AudioHardwareCreateProcessTap(description, &tap) == noErr else { return nil }
+        try Self.check(AudioHardwareCreateProcessTap(description, &tap), "탭 만들기")
 
         let config: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Non-Stop Sound Meter",
@@ -36,21 +53,23 @@ final class Meter {
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString,
                                                kAudioSubTapDriftCompensationKey: true]],
         ]
-        guard AudioHardwareCreateAggregateDevice(config as CFDictionary, &aggregate) == noErr else { return nil }
+        try Self.check(AudioHardwareCreateAggregateDevice(config as CFDictionary, &aggregate), "측정 기기 만들기")
 
         let level = self.level
-        let status = AudioDeviceCreateIOProcIDWithBlock(&proc, aggregate, nil) { _, input, _, _, _ in
-            let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
-            for buffer in buffers {
+        try Self.check(AudioDeviceCreateIOProcIDWithBlock(&proc, aggregate, nil) { _, input, _, _, _ in
+            for buffer in UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)) {
                 guard let data = buffer.mData else { continue }
-                let samples = data.assumingMemoryBound(to: Float.self)
-                for i in 0..<Int(buffer.mDataByteSize) / MemoryLayout<Float>.size where abs(samples[i]) > Meter.threshold {
-                    level.mark()
-                    return
-                }
+                var peak: Float = 0
+                vDSP_maxmgv(data.assumingMemoryBound(to: Float.self), 1, &peak,
+                            vDSP_Length(Int(buffer.mDataByteSize) / MemoryLayout<Float>.size))
+                level.add(peak)
             }
-        }
-        guard status == noErr, AudioDeviceStart(aggregate, proc) == noErr else { return nil }
+        }, "측정 연결")
+        try Self.check(AudioDeviceStart(aggregate, proc), "측정 시작")
+    }
+
+    private static func check(_ status: OSStatus, _ step: String) throws {
+        if status != noErr { throw MeterFailure(step: step, status: status) }
     }
 
     deinit {
@@ -64,7 +83,9 @@ final class Meter {
 }
 
 /// "시스템 오디오 녹음" 권한. 공개 API로는 확인할 수 없어 TCC에 직접 묻는다.
-enum MeterPermission {
+enum MeterPermission: Int32 {
+    case granted = 0, denied = 1, unknown = 2
+
     private typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
 
     private static let preflight: Preflight? = {
@@ -73,33 +94,125 @@ enum MeterPermission {
         return unsafeBitCast(symbol, to: Preflight.self)
     }()
 
-    static var granted: Bool { preflight?("kTCCServiceAudioCapture" as CFString, nil) == 0 }
-}
-
-/// 출력을 열어 둔 앱 가운데 실제로 소리가 들리는 앱을 고른다.
-final class Listener {
-    private(set) var granted = false
-    private var checkedAt = Date.distantPast
-    private var meters: [AudioObjectID: Meter] = [:]
-    private var failed = Set<AudioObjectID>()
-
-    func audible(_ running: [AudioObjectID: SoundSource]) -> Set<SoundSource> {
-        if Date().timeIntervalSince(checkedAt) > 2 {
-            checkedAt = Date()
-            let now = MeterPermission.granted
-            // 권한이 없을 때 만든 측정기는 계속 무음만 주므로 새로 만든다.
-            if now != granted { meters = [:]; failed = [] }
-            granted = now
-        }
-        meters = meters.filter { running[$0.key] != nil }
-        failed.formIntersection(running.keys)
-        // 권한이 없어도 하나를 만들어 보아야 macOS가 허용 여부를 묻는다.
-        for id in running.keys where meters[id] == nil && !failed.contains(id) {
-            if let meter = Meter(process: id) { meters[id] = meter } else { failed.insert(id) }
-        }
-        // 잴 수 없으면 출력을 열어 둔 것만으로 소리가 난다고 본다.
-        return Set(running.filter { !granted || (meters[$0.key]?.isLoud ?? true) }.values)
+    /// 이 프로세스가 켜질 때의 답. 그 뒤에 허용해도 바뀌지 않는다.
+    static func ask() -> MeterPermission {
+        (preflight?("kTCCServiceAudioCapture" as CFString, nil)).flatMap { MeterPermission(rawValue: Int32($0)) } ?? .unknown
     }
 
-    func stop() { meters = [:]; failed = [] }
+    static let current = ask()
+    /// 켜진 뒤에 허용됐다. 이 앱에는 다시 켜야 적용된다.
+    private(set) static var needsRestart = false
+    private static var checking = false
+    private static var checkedAt = Date.distantPast
+    static var isGranted: Bool { current == .granted }
+
+    var text: String {
+        switch self {
+        case .granted: return "허용됨"
+        case .denied: return Self.needsRestart ? "허용됨, 앱을 다시 켜면 적용됨" : "거부됨"
+        case .unknown: return Self.needsRestart ? "허용됨, 앱을 다시 켜면 적용됨" : "아직 허용되지 않음"
+        }
+    }
+
+    /// 허용되지 않은 동안, 실행 파일을 짧게 한 번 더 띄워 지금의 답을 확인한다.
+    static func refresh() {
+        guard !isGranted, !needsRestart, !checking, Date().timeIntervalSince(checkedAt) > 30, let path = Bundle.main.executablePath else { return }
+        checking = true
+        checkedAt = Date()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = ["--permission"]
+        process.terminationHandler = { done in
+            DispatchQueue.main.async {
+                checking = false
+                needsRestart = MeterPermission(rawValue: done.terminationStatus) == .granted
+            }
+        }
+        do { try process.run() } catch { checking = false }
+    }
+}
+
+/// 출력을 열어 둔 앱 하나를 잰 결과.
+struct Reading: Equatable {
+    enum Measure: Equatable {
+        case peak(Float)
+        case tab                 // 크롬 탭. 확장 프로그램이 소리가 난다고 알려 줬다
+        case failed(String)      // 재지 못한 까닭
+    }
+
+    let id: String
+    let name: String
+    let measure: Measure
+
+    /// 재지 못한 앱은 소리가 나는 것으로 치지 않는다. 확인할 수 없는 것 때문에 음악이 막히면 안 된다.
+    var isLoud: Bool {
+        switch measure {
+        case .peak(let peak): return Meter.isLoud(peak)
+        case .tab: return true
+        case .failed: return false
+        }
+    }
+
+    var text: String {
+        switch measure {
+        case .peak(let peak): return decibels(peak)
+        case .tab: return "크롬 탭"
+        case .failed(let reason): return "측정 못 함: \(reason)"
+        }
+    }
+
+    /// 한 앱의 프로세스가 여럿이면 가장 큰 소리를 그 앱의 소리로 본다. 하나라도 쟀으면 잰 값을 쓴다.
+    static func merged(_ list: [Reading]) -> [Reading] {
+        var result: [String: Reading] = [:]
+        for r in list {
+            guard let old = result[r.id] else { result[r.id] = r; continue }
+            switch (old.measure, r.measure) {
+            case (.peak(let a), .peak(let b)) where b > a: result[r.id] = r
+            case (.failed, .peak): result[r.id] = r
+            default: break
+            }
+        }
+        return result.values.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+    }
+
+    static func selfTest() -> Bool {
+        var ok = true
+        func check(_ passed: Bool, _ label: String) {
+            print("\(passed ? "ok  " : "FAIL") 측정: \(label)")
+            if !passed { ok = false }
+        }
+        func r(_ m: Measure) -> Reading { Reading(id: "A", name: "A", measure: m) }
+        check(!r(.peak(0.00099)).isLoud, "기준보다 조금 작으면 소리로 치지 않는다")
+        check(r(.peak(0.00101)).isLoud, "기준보다 조금 크면 소리로 친다")
+        check(!r(.failed("권한 없음")).isLoud, "재지 못한 앱은 음악을 막지 않는다")
+        check(merged([r(.peak(0.1)), r(.peak(0.5)), r(.failed("x"))]) == [r(.peak(0.5))], "프로세스가 여럿이면 가장 큰 값을 쓴다")
+        check(decibels(0.1) == "-20 dB" && decibels(0) == "무음", "크기를 dB로 적는다")
+        return ok
+    }
+}
+
+/// 출력을 열어 둔 앱들의 소리 크기를 잰다.
+final class Listener {
+    private var meters: [AudioObjectID: Meter] = [:]
+    private var failed: [AudioObjectID: (failure: MeterFailure, at: Date)] = [:]
+
+    func measure(_ running: [AudioObjectID: SoundSource]) -> [Reading] {
+        meters = meters.filter { running[$0.key] != nil }
+        failed = failed.filter { running[$0.key] != nil && Date().timeIntervalSince($0.value.at) < 30 }
+        // 권한이 없어도 하나를 만들어 보아야 macOS가 허용 여부를 묻는다.
+        for id in running.keys where meters[id] == nil && failed[id] == nil {
+            do { meters[id] = try Meter(process: id) }
+            catch let failure as MeterFailure { failed[id] = (failure, Date()) }
+            catch {}
+        }
+        return Reading.merged(running.map { id, source in
+            let measure: Reading.Measure
+            if !MeterPermission.isGranted { measure = .failed("소리 측정 권한 없음") }
+            else if let meter = meters[id] { measure = .peak(meter.takePeak()) }
+            else { measure = .failed(failed[id]?.failure.text ?? "준비 중") }
+            return Reading(id: source.id, name: source.name, measure: measure)
+        })
+    }
+
+    func stop() { meters = [:]; failed = [:] }
 }

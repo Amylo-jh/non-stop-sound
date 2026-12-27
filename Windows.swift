@@ -93,6 +93,8 @@ struct StatusFacts {
     var chosen = false
     var setupDone = false
     var power = Power.on
+    var needsRestart = false
+    var readings: [Reading] = []        // 지금 출력을 열어 둔 앱들
 
     var lines: [StatusLine] {
         var result: [StatusLine] = []
@@ -114,8 +116,9 @@ struct StatusFacts {
         }
         result.append(granted
             ? StatusLine(id: "소리 측정 권한", ok: true, value: "허용됨")
-            : StatusLine(id: "소리 측정 권한", ok: false, value: "허용되지 않음",
-                         advice: "시스템 설정의 시스템 오디오 녹음에서 허용한 뒤 앱을 다시 켜 주세요."))
+            : StatusLine(id: "소리 측정 권한", ok: false, value: needsRestart ? "허용됨, 아직 적용 안 됨" : "허용되지 않음",
+                         advice: needsRestart ? "앱을 종료하고 다시 켜 주세요."
+                            : "지금은 다른 앱 소리에 음악을 멈추지 않습니다. 시스템 설정의 시스템 오디오 녹음에서 허용한 뒤 앱을 다시 켜 주세요."))
         if let output {
             result.append(chosen
                 ? StatusLine(id: "출력 기기", ok: true, value: "\(output) (고른 기기)")
@@ -134,6 +137,10 @@ struct StatusFacts {
             case .paused(let end):
                 result.append(StatusLine(id: auto, ok: false, value: "\(Power.clock(end))까지 꺼짐", advice: "바로 쓰려면 재생 메뉴에서 지금 다시 켜기를 눌러 주세요."))
             }
+        }
+        for r in readings where r.measure != .tab {
+            if case .failed = r.measure { result.append(StatusLine(id: "출력을 열어 둔 앱: \(r.name)", ok: false, value: r.text)) }
+            else { result.append(StatusLine(id: "출력을 열어 둔 앱: \(r.name)", ok: true, value: r.isLoud ? "소리 남 (\(r.text))" : "조용함 (\(r.text))")) }
         }
         return result
     }

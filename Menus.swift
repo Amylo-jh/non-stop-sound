@@ -60,7 +60,9 @@ extension AppDelegate {
     func statusItems() -> [NSMenuItem] {
         var items: [NSMenuItem] = [.label(stateText)]
         if settings.setupDone && !settings.meterGranted {
-            items.append(ActionItem("⚠️ 정확한 감지를 위해 소리 측정 허용하기…") { [weak self] in self?.openPrivacy() })
+            items.append(MeterPermission.needsRestart
+                ? .label("⚠️ 소리 측정이 허용됐습니다. 앱을 종료하고 다시 켜 주세요")
+                : ActionItem("⚠️ 다른 앱 소리를 감지하려면 소리 측정 허용하기…") { [weak self] in self?.openPrivacy() })
         }
         items.append(.separator())
         items += playbackItems()
@@ -249,7 +251,7 @@ extension AppDelegate {
     재생 메뉴에서 30분 또는 1시간 동안 끌 수 있고, 시간이 지나면 저절로 다시 켜집니다. 자동 전환을 직접 끄면 다시 켤 때까지 꺼져 있습니다.
 
     앱별 소리
-    앱 소리 메뉴에서 앱마다 무시하거나, 정한 시간 이상 소리가 이어질 때만 음악을 멈추게 할 수 있습니다.
+    앱 소리 메뉴에서 앱마다 무시하거나, 정한 시간 이상 소리가 이어질 때만 음악을 멈추게 할 수 있습니다. 다른 앱 때문에 멈춘 음악을 직접 틀면 그 앱이 5초 넘게 조용해질 때까지 계속 재생합니다. 크롬의 다른 탭 소리에는 적용되지 않습니다.
 
     잘 안 될 때
     도움말 > 연결 및 권한 상태에서 문제와 할 일을 확인하세요.

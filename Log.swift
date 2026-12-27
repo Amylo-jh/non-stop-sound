@@ -41,6 +41,8 @@ final class Log: ObservableObject {
     var onAdd: ((String, Int) -> Void)?
 
     private var buffer: LogBuffer
+    /// 확인용으로 실행할 때만 쓴다. 설정과 상관없이 같은 줄을 이 파일에도 적는다.
+    var copy: FileHandle?
     private var folder: URL?                    // nil이면 파일로 저장하지 않는다
     private var limit = 0
     private var saved: [String: Int] = [:]      // 파일 경로 -> 이미 쓴 줄 수
@@ -59,6 +61,7 @@ final class Log: ObservableObject {
         let line = "\(clock.string(from: Date())) \(text)"
         let dropped = buffer.add(line)
         onAdd?(line, dropped)
+        copy?.write(Data((line + "\n").utf8))
         // 저장하지 못하는 동안에는 1분에 한 번만 다시 해 본다.
         if problem == nil || Date().timeIntervalSince(failedAt) > 60 { save() }
     }

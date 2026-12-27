@@ -108,7 +108,8 @@ final class Settings: ObservableObject {
 
     func refresh(chromeConnected: Bool) {
         if self.chromeConnected != chromeConnected { self.chromeConnected = chromeConnected }
-        let granted = MeterPermission.granted
+        MeterPermission.refresh()
+        let granted = MeterPermission.isGranted
         if meterGranted != granted { meterGranted = granted }
 
         let current = Audio.currentOutput()?.uid
