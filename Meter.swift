@@ -1,4 +1,5 @@
 import Accelerate
+import AppKit
 import CoreAudio
 import Darwin
 import Foundation
@@ -125,6 +126,23 @@ enum MeterPermission: Int32 {
             }
         }
         do { try process.run() } catch { checking = false }
+    }
+}
+
+/// 앱을 켰을 때 권한이 없으면 연결 및 권한 화면을 연다. 로그인할 때 저절로 켜졌으면 메뉴 막대의 경고만 보인다.
+enum LaunchNotice {
+    static func shouldOpen(setupDone: Bool, granted: Bool, atLogin: Bool) -> Bool { setupDone && !granted && !atLogin }
+
+    /// macOS가 로그인 항목으로 켰는지. 켜진 직후에만 알 수 있다.
+    static var atLogin: Bool {
+        NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
+    static func selfTest() -> Bool {
+        let ok = shouldOpen(setupDone: true, granted: false, atLogin: false) && !shouldOpen(setupDone: true, granted: true, atLogin: false)
+            && !shouldOpen(setupDone: false, granted: false, atLogin: false) && !shouldOpen(setupDone: true, granted: false, atLogin: true)
+        print("\(ok ? "ok  " : "FAIL") 권한 안내: 직접 켰고 권한이 없을 때만 창을 연다")
+        return ok
     }
 }
 

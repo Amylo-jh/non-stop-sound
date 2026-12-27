@@ -37,7 +37,7 @@ struct MainView: View {
                 Text(settings.page.title).font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                     .padding(.horizontal, 20).padding(.top, 14)
-                Form { content }.formStyle(.grouped)
+                if settings.page == .log { LogPage(settings: settings, app: app) } else { Form { content }.formStyle(.grouped) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .onHover { model.pointerOverSounds = $0 }
@@ -50,7 +50,7 @@ struct MainView: View {
         case .devices: DevicesPage(settings: settings)
         case .sounds: SoundsPage(settings: settings, model: model, app: app)
         case .status: StatusPage(settings: settings, model: model, app: app)
-        case .log: LogPage(settings: settings, app: app)
+        case .log: EmptyView()                  // 아래쪽이 창을 따라 늘어나야 해서 Form 밖에 둔다
         case .general: GeneralPage(settings: settings, model: model, app: app)
         }
     }
@@ -268,7 +268,7 @@ private struct StatusPage: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    if let fix = line.fix { Button(fix.rawValue) { app.perform(fix) }.fixedSize() }
+                    ForEach(line.fixes, id: \.self) { fix in Button(fix.rawValue) { app.perform(fix) }.fixedSize() }
                 }
             }
         }
@@ -292,15 +292,33 @@ private struct LogPage: View {
     @ObservedObject var log = Log.shared
     unowned let app: AppDelegate
 
+    /// 창이 낮으면 설정 쪽을 줄여 스크롤하게 하고, 최근 기록은 늘 보이게 둔다.
     var body: some View {
-        Section {
-            LabeledContent("최근 기록") {
-                HStack {
-                    Button("로그 보기") { app.showLog() }
-                    Button("로그 내보내기…") { app.exportLog() }
-                }
-            }
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 0) { options.scrollDisabled(true).fixedSize(horizontal: false, vertical: true); recent }
+            VStack(spacing: 0) { options; recent }
         }
+    }
+
+    private var recent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("최근 기록").font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("로그 보기") { app.showLog() }.help("별도 창으로 보기")
+                Button("로그 내보내기…") { app.exportLog() }
+            }
+            RecentLog()
+                .frame(minHeight: 130, idealHeight: 130, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.15)))
+        }
+        .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 16)
+    }
+
+    private var options: some View { Form { file }.formStyle(.grouped) }
+
+    @ViewBuilder private var file: some View {
         Section {
             Toggle("로그를 파일로 저장", isOn: $settings.logToFile)
             if settings.logToFile {

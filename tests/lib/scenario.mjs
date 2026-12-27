@@ -68,6 +68,8 @@ async function stop(code) {
     await Promise.race([gone, sleep(3000)]);
     child.kill("SIGKILL");
   }
+  // 앱이 스스로 다시 켠 것은 child가 아니다.
+  try { execFileSync("pkill", ["-f", `${app}/Contents/MacOS/`]); await sleep(500); } catch {}
   pages?.close();
   try { defaults("delete", id); } catch {}
   await sleep(300);
@@ -96,6 +98,10 @@ async function openMusic() {
 const t = {
   base, root, ok, until, sleep, copyExtension,
   log: read,
+  /** 앱을 다시 켠 뒤의 로그. */
+  secondLog: () => existsSync(`${base}/log2.txt`) ? readFileSync(`${base}/log2.txt`, "utf8") : "",
+  /** 앱이 남긴 시험용 파일의 내용. 없으면 빈 글이다. */
+  read: (file) => existsSync(`${base}/${file}`) ? readFileSync(`${base}/${file}`, "utf8") : "",
   count: (text) => read().split(text).length - 1,
   /** 앱에 시험 신호를 보낸다. tests/app/hooks.swift가 읽는다. */
   signal: (file, text = "") => writeFileSync(`${base}/${file}`, text),

@@ -56,10 +56,10 @@ node tests/run.mjs owner queue
 
 시험은 임시 폴더에 만든 시험용 앱, 버릴 크롬 프로필, 흉내 낸 음악 페이지(`localhost`)로 돌아갑니다. 설치된 앱과 그 설정, 개발자의 크롬 프로필과 연결 파일은 쓰지 않습니다. 끝나거나 실패하거나 Ctrl-C를 누르면 띄운 것과 임시 파일을 정리합니다.
 
-- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages`, `clicks`, `about` 은 앱 창도 띄웁니다. `clicks` 가 도는 동안에는 그 창을 누르지 마세요.
+- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages`, `clicks`, `about`, `logs`, `permission` 은 앱 창도 띄웁니다. 쓰고 있는 앱과 똑같이 생겼으니 헷갈리지 마세요. `clicks` 가 도는 동안에는 그 창을 누르지 마세요.
 - `preview` 는 지금 출력 기기로 -60 dB의 아주 작은 소리를 냅니다. 크롬도 거의 들리지 않는 소리를 냅니다.
 - `about` 은 이 맥에 띄운 가짜 GitHub에 묻습니다. 진짜 GitHub에는 접속하지 않습니다.
-- `pages` 와 `about` 은 화면을 `build/screens` 에 그림으로 남깁니다. 눈으로 확인하기 위한 것입니다.
+- `pages`, `about`, `logs`, `permission` 은 화면을 `build/screens` 에 그림으로 남깁니다. 눈으로 확인하기 위한 것입니다.
 - 다른 앱의 소리, 출력 기기 변경, 측정 권한은 흉내 냅니다. 실제 YouTube Music도 시험하지 않습니다. 이런 부분을 바꿨다면 설치해서 직접 확인하세요.
 
 시험용 앱은 `tests/lib/testapp.mjs` 가 소스를 복사한 뒤 몇 군데를 바꿔 만듭니다. 배포하는 앱에 소켓이나 연결 이름을 바꾸는 통로를 두지 않기 위해서입니다. 바꿀 곳을 정확히 한 군데 찾지 못하면 어느 파일의 어떤 글인지 알리고 멈춥니다. 그때는 그 파일의 `EDITS` 를 소스에 맞추세요.
@@ -90,6 +90,7 @@ node tests/run.mjs owner queue
 | `Model.swift` | 창에 보이는 현재 값, 상태 문구, 앱 목록 순서 |
 | `Pages.swift`, `SoundsPage.swift` | 앱 창의 화면들 |
 | `Menus.swift` | 위쪽 메뉴, 메뉴 막대 아이콘의 메뉴, 도움말 |
+| `LogView.swift` | 로그 창과 로그 화면이 함께 쓰는 글, 실시간 최근 기록 |
 | `Windows.swift` | 로그와 사용법 창, 연결 및 권한 상태의 내용 |
 | `About.swift` | 정보 창, 개발자 소개와 저장소 주소 |
 | `Release.swift` | 최신 버전 확인 |

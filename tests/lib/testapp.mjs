@@ -8,6 +8,8 @@ const EDITS = {
     ['hostName = "local.nonstopsound"', 'hostName = "local.nonstopsound.test"'],
     ['FileManager.default.homeDirectoryForCurrentUser\n        .appendingPathComponent("Library/Application Support")', "testBase"],
   ],
+  // 시험 창에서 "파일로 저장"을 켜도 개발자의 로그 파일에 섞이지 않게 한다.
+  "Log.swift": [['FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/NonStopSound")', 'testBase.appendingPathComponent("logs")']],
   // 소개와 저장소, GitHub 대신 물을 서버를 "about" 파일로 정한다.
   "About.swift": [["static let current = AboutInfo()", "static var current: AboutInfo { testAbout() }"]],
   "Release.swift": [['static let api = "https://api.github.com"', 'static var api: String { testValue("about", "api") }']],
@@ -18,6 +20,8 @@ const EDITS = {
   "Meter.swift": [
     ["        let description = CATapDescription", '        if true { throw MeterFailure(step: "시험", status: -1) }\n        let description = CATapDescription'],
     ["static var isGranted: Bool { current == .granted }", 'static var isGranted: Bool { current == .granted || testHas("granted") }'],
+    // 평소에는 로그인할 때 켜진 것으로 쳐서 권한 안내 창이 뜨지 않게 한다. "by-hand" 파일이 있으면 직접 켠 것이다.
+    ["    static var atLogin: Bool {\n", '    static var atLogin: Bool {\n        if true { return !testHas("by-hand") }\n'],
   ],
   "Settings.swift": [
     ["    private static var playing: NSSound?", "    static var isPlaying: Bool { playing?.isPlaying == true }\n    private static var playing: NSSound?"],
@@ -25,6 +29,8 @@ const EDITS = {
   "main.swift": [
     ["let output = Audio.currentOutput()\n        watchOutput", "testHook()\n        let output = testOutput()\n        watchOutput"],
     ["gate.apply(listener.measure(running), settings", "gate.apply(listener.measure(running) + testOther(), settings"],
+    // 다시 켜진 앱의 로그는 log2.txt에 남긴다.
+    ['exec open \\"$2\\"', 'exec open \\"$2\\" --args --log-to \\"\\(testBase.path)/log2.txt\\"'],
     // 개발자의 크롬과 브라우저를 열지 않는다.
     ["{ NSWorkspace.shared.open(url) }", '{ Log.shared.add("시험: 링크 열기 \\(url.absoluteString)") }'],
     ["    func openMusic() {\n", '    func openMusic() {\n        Log.shared.add("시험: 음악 열기")\n        if true { return }\n'],

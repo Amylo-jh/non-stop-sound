@@ -69,6 +69,7 @@ func testClick(_ windows: [NSWindow], _ label: String, _ at: Double) {
         let frame = get("accessibilityFrame", NSValue.self)?.rectValue ?? .zero
         // 이름을 비우면 기기 줄의 체크 상자. "모든 기기"의 스위치는 좁다.
         if label.isEmpty ? role == "AXCheckBox" && frame.width > 60 : name == label && role == "AXButton" { return frame }
+        if let button = item as? NSButtonCell, !label.isEmpty, button.title == label { return frame }      // AppKit 버튼은 이름을 따로 알려 준다
         for child in get("accessibilityChildren", [Any].self) ?? [] { if let found = find(child, depth + 1) { return found } }
         return nil
     }
@@ -82,6 +83,16 @@ func testClick(_ windows: [NSWindow], _ label: String, _ at: Double) {
                                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
         NSApp.postEvent(event, atStart: false)
     }
+}
+
+/// 창에 지금 붙어 있는 최근 기록.
+func testPreview(_ window: NSWindow) -> LogPreview? {
+    func find(_ view: NSView) -> LogPreview? {
+        if let found = view as? LogPreview { return found }
+        for child in view.subviews { if let found = find(child) { return found } }
+        return nil
+    }
+    return window.contentView.flatMap(find)
 }
 
 /// 키보드 초점이 있는 것의 이름.

@@ -7,7 +7,7 @@ if CommandLine.arguments.contains("--self-test") {
     let passed = [Switcher.selfTest(), Log.selfTest(), Power.selfTest(), StatusFacts.selfTest(),
                   Reading.selfTest(), SoundLog.selfTest(), Activity.selfTest(), SoundOrder.selfTest(),
                   AppIcon.selfTest(), Hold.selfTest(), Sensitivity.selfTest(), Preview.selfTest(), Notice.selfTest(), ExtensionUpdate.selfTest(),
-                  ReleaseCheck.selfTest(), AboutInfo.selfTest()]
+                  ReleaseCheck.selfTest(), LaunchNotice.selfTest(), AboutInfo.selfTest()]
     exit(passed.contains(false) ? 1 : 0)
 }
 if CommandLine.arguments.contains("--icons") { AppIcon.all.forEach { print($0.file) }; exit(0) }      // build.sh가 쓴다
@@ -85,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.setFrameAutosaveName("main")
         window.isReleasedWhenClosed = false
         window.delegate = self
+        let atLogin = LaunchNotice.atLogin
         AppIcon.apply(settings.icon)
         NSWindow.allowsAutomaticWindowTabbing = false
         NSApp.mainMenu = makeMainMenu()
@@ -111,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         timer = t
         tick()
         if !settings.setupDone { openSettings() }
+        else if LaunchNotice.shouldOpen(setupDone: true, granted: MeterPermission.isGranted, atLogin: atLogin) { openSettings(.status) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -491,6 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func perform(_ fix: StatusFix) {
         switch fix {
         case .privacy: openPrivacy()
+        case .restart: restart()
         case .music: openMusic()
         case .devices: settings.page = .devices
         case .playback: settings.page = .playback
@@ -498,6 +501,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func quit() { NSApp.terminate(nil) }
+
+    /// 앱을 끝내고 다시 켠다. 권한은 새로 켜진 앱에만 적용된다.
+    func restart() {
+        Log.shared.add("앱 다시 켜기")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        // 완전히 끝난 뒤에 켜야 새로 켜진다. 10초가 지나도 끝나지 않으면 그대로 둔다.
+        process.arguments = ["-c", "for i in $(seq 100); do kill -0 \"$1\" 2>/dev/null || exec open \"$2\"; sleep 0.1; done",
+                             "sh", String(getpid()), Bundle.main.bundlePath]
+        do { try process.run() } catch { return Log.shared.add("다시 켜지 못함. 직접 종료하고 켜 주세요") }
+        quit()
+    }
 
     func revealExtension() {
         NSWorkspace.shared.activateFileViewerSelecting([ExtensionUpdate.folder])

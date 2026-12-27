@@ -61,7 +61,7 @@ extension AppDelegate {
         var items: [NSMenuItem] = [.label(stateText)]
         if settings.setupDone && !settings.meterGranted {
             items.append(MeterPermission.needsRestart
-                ? .label("⚠️ 소리 측정이 허용됐습니다. 앱을 종료하고 다시 켜 주세요")
+                ? ActionItem("⚠️ 소리 측정이 허용됐습니다. 앱 다시 켜기") { [weak self] in self?.restart() }
                 : ActionItem("⚠️ 다른 앱 소리를 감지하려면 소리 측정 허용하기…") { [weak self] in self?.openPrivacy() })
         }
         items.append(.separator())
@@ -280,7 +280,7 @@ extension AppDelegate {
     처음부터 다시 재생합니다. 재생 화면이나 메뉴에서 '멈추고 알려 주기'로 바꿀 수 있습니다.
 
     잘 안 될 때
-    도움말 > 연결 및 권한 상태에서 문제와 할 일을 확인하세요.
+    도움말 > 연결 및 권한 상태에서 문제와 할 일을 확인하세요. 다른 앱 소리에 음악이 멈추지 않으면 소리 측정 권한부터 보세요. 허용한 뒤에는 앱을 다시 켜야 합니다.
 
     모든 설정과 기능은 이 앱의 창에 있습니다. 창을 닫아도 메뉴 막대의 아이콘에서 다시 열 수 있습니다. 위쪽 메뉴는 창이 열려 있는 동안에만 보입니다.
     """

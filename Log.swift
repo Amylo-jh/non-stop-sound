@@ -24,6 +24,8 @@ struct LogBuffer {
         return dropped
     }
 
+    func recent(_ count: Int) -> [String] { lines.suffix(count) }
+
     /// 지금까지 count줄을 이미 썼을 때, 아직 쓰지 않은 줄들.
     func lines(after count: Int) -> ArraySlice<String> {
         lines.suffix(max(0, min(lines.count, total - count)))
@@ -39,6 +41,8 @@ final class Log: ObservableObject {
     @Published private(set) var problem: String?
     /// 새 줄과, 그 때문에 앞에서 버린 줄 수를 알린다.
     var onAdd: ((String, Int) -> Void)?
+    /// 화면의 최근 기록. 보이는 동안에만 들어 있다.
+    var watchers: [ObjectIdentifier: (String) -> Void] = [:]
 
     private var buffer: LogBuffer
     /// 확인용으로 실행할 때만 쓴다. 설정과 상관없이 같은 줄을 이 파일에도 적는다.
@@ -57,10 +61,13 @@ final class Log: ObservableObject {
 
     var text: String { buffer.lines.map { $0 + "\n" }.joined() }
 
+    func recent(_ count: Int) -> [String] { buffer.recent(count) }
+
     func add(_ text: String) {
         let line = "\(clock.string(from: Date())) \(text)"
         let dropped = buffer.add(line)
         onAdd?(line, dropped)
+        watchers.values.forEach { $0(line) }
         copy?.write(Data((line + "\n").utf8))
         // 저장하지 못하는 동안에는 1분에 한 번만 다시 해 본다.
         if problem == nil || Date().timeIntervalSince(failedAt) > 60 { save() }
@@ -122,6 +129,7 @@ final class Log: ObservableObject {
         b.add("aaaa")
         check(b.add("bbbb") == 0 && b.bytes == 10, "한도까지는 버리지 않는다")
         check(b.add("cc") == 1 && b.lines == ["bbbb", "cc"], "넘치면 오래된 줄부터 버린다")
+        check(b.recent(1) == ["cc"] && b.recent(9) == ["bbbb", "cc"], "최근 줄만 고른다")
         check(Array(b.lines(after: 2)) == ["cc"], "아직 쓰지 않은 줄만 고른다")
         check(b.lines(after: 3).isEmpty && b.lines(after: 0).count == 2, "버린 줄은 다시 쓰지 않는다")
         let data = Data("one\ntwo\nthree\n".utf8)

@@ -8,6 +8,7 @@ extension AppDelegate {
             try? FileManager.default.removeItem(at: testBase.appendingPathComponent(name))
             return true
         }
+        if take("restart") { restart() }
         if take("replay") { replay() }
         if take("toggle") { settings.setEnabled(!settings.enabled) }
         for end in QueueEnd.allCases where take("end-" + end.rawValue) { settings.queueEnd = end }
@@ -32,7 +33,7 @@ extension AppDelegate {
             testClick([window, aboutWindow].filter(\.isVisible), parts[0], Double(parts[1]) ?? 0.5)
         }
         if let key = try? String(contentsOf: testBase.appendingPathComponent("key"), encoding: .utf8), take("key") { testKey(window, key) }
-        if testHas("watch-ui") { Log.shared.add("시험 화면: 펼침 \(model.showDetails), 고른 기기 \(settings.devices.count), 아이콘 \(settings.icon ?? "기본"), 정보 창 \(aboutWindow.isVisible), 초점 \(testFocus())") }
+        if testHas("watch-ui") { Log.shared.add("시험 화면: 펼침 \(model.showDetails), 고른 기기 \(settings.devices.count), 아이콘 \(settings.icon ?? "기본"), 정보 창 \(aboutWindow.isVisible), 창 \(window.isVisible), 화면 \(settings.page.rawValue), 초점 \(testFocus())") }
         if take("details") { model.showDetails = true }
         for (width, height) in [(760, 560), (640, 440), (760, 1250)] where take("size-\(width)x\(height)") {
             window.setContentSize(NSSize(width: width, height: height))
@@ -43,6 +44,28 @@ extension AppDelegate {
             guard let view = target.contentView?.superview, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
             view.cacheDisplay(in: view.bounds, to: image)
             testSave(image.tiffRepresentation, name + ".png")
+        }
+        if take("close-window") { window.close() }
+        if take("log-file") { settings.logToFile = true }
+        if take("lines-1") { Log.shared.add("시험 줄 하나") }
+        if take("lines-400") { for i in 1...400 { Log.shared.add("시험 줄 \(i)") } }
+        if take("scroll-top") { testPreview(window)?.text.scrollToBeginningOfDocument(nil) }
+        // 로그에 적으면 보려는 것이 바뀌므로 파일에 적는다.
+        if testHas("watch-preview") {
+            let view = testPreview(window), lines = view?.string.split(separator: "\n") ?? []
+            let all = Log.shared.text.split(separator: "\n")
+            try? "있음 \(view != nil), 줄 \(lines.count), 최신 \(lines.last == all.last), 따라감 \(view?.follows == true), 바닥 \(view.map { $0.text.visibleRect.maxY >= $0.text.bounds.maxY - 1 } ?? false), 높이 \(Int(view?.frame.height ?? 0))."
+                .write(to: testBase.appendingPathComponent("preview.txt"), atomically: true, encoding: .utf8)
+        }
+        if take("shot-empty") {
+            let box = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 150), styleMask: .titled, backing: .buffered, defer: true)
+            let view = LogPreview(log: Log())
+            box.isReleasedWhenClosed = false
+            box.contentView = view
+            box.layoutIfNeeded()
+            let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            view.cacheDisplay(in: view.bounds, to: image)
+            testSave(image.tiffRepresentation, "empty.png")
         }
         if take("open-about") { showAbout() }
         if take("close-about") { aboutWindow.close() }
