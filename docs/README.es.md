@@ -12,8 +12,6 @@ Si cambias una, cambia las demás en el mismo commit. Los textos del dibujo est�
 
 <p align="center"><a href="https://github.com/Amylo-jh/non-stop-sound/releases/latest"><b>Descargar la última versión</b></a><br>macOS 14.4 o posterior · Google Chrome 116 o posterior · Gratis y de código abierto</p>
 
-> **De momento la app solo está en coreano.** En esta guía, cada texto en coreano va acompañado de su significado.
-
 ## Instalación rápida
 
 **1. Abre la app**
@@ -25,13 +23,15 @@ Si cambias una, cambia las demás en el mismo commit. Los textos del dibujo est�
 
 **2. Conecta Chrome**
 
-1. Escribe `chrome://extensions` en la barra de direcciones de Chrome y activa el **Modo de desarrollador** arriba a la derecha.
-2. En la ventana de la app, pulsa **확장 프로그램 폴더 보기** (Mostrar la carpeta de la extensión) y arrastra la carpeta `NonStopSound-extension` a esa página de Chrome. En unos 30 segundos la app mostrará **연결됨** (Conectado).
+1. Al abrir la app aparece la configuración inicial. Elige el idioma y deja **YouTube Music** como app de música.
+2. Escribe `chrome://extensions` en la barra de direcciones de Chrome y activa el **Modo de desarrollador** arriba a la derecha.
+3. En la ventana de la app, pulsa **Ver la carpeta de la extensión** y arrastra la carpeta `NonStopSound-extension` a esa página de Chrome. En unos 30 segundos la app mostrará **Conectado**.
 
-**3. Empieza**
+**3. Empezar**
 
-1. En la ventana de la app, elige el dispositivo con el que escuchas, por ejemplo tus auriculares, y pulsa **시작하기** (Empezar).
-2. Cuando macOS lo pida, permite la **grabación del audio del sistema**. Después pulsa **다시 켜기** (Reiniciar la app) en **연결 및 권한** (Conexión y permisos). La app solo mide el volumen de las demás apps y nunca guarda el sonido.
+1. Elige el dispositivo con el que escuchas, por ejemplo tus auriculares.
+2. En el paso **Detectar otras apps**, pulsa **Permitir**, permite la **grabación del audio del sistema** cuando macOS lo pida y pulsa **Volver a abrir**. La app solo mide el volumen de las demás apps y nunca guarda el sonido.
+3. Elige si las llamadas pausan la música y si quieres un atajo, y pulsa **Empezar**.
 
 > **¿Por qué la bloquea macOS?** Porque la app no está certificada por Apple, algo que exige pagar el Apple Developer Program. Si no te fías, puedes compilarla tú a partir del código. No desactives las funciones de seguridad de macOS. Por el mismo motivo, **tienes que volver a permitir la grabación del audio del sistema cada vez que instales una versión nueva.** La app te avisa al abrirse.
 >
@@ -57,14 +57,17 @@ Abre YouTube Music en Chrome y pon una canción. Ya está. Sigue a lo tuyo.
 |---|---|
 | Pones un vídeo en otra pestaña de Chrome | La música se pausa y sigue cuando para el sonido |
 | Suena otra app | La música se pausa si el sonido dura más de 1 segundo y sigue cuando para |
+| Estás en una llamada | La música se pausa mientras la app de llamadas usa el micrófono y sigue 3 segundos después de terminar |
 | Pausas tú la música | Se queda en pausa hasta que la pongas de nuevo |
 | Se acaba la lista de reproducción | Vuelve a empezar. También puede parar y avisarte |
 | Escuchas con un dispositivo que no elegiste | Nada |
-| Quieres desactivarla un rato | Apágala 30 minutos o 1 hora desde el icono de la barra de menús |
+| Quieres desactivarla un rato | Apágala 30 minutos o 1 hora desde el icono de la barra de menús, o usa el atajo (⌃⌥⌘N, que puedes cambiar) |
 
-Lo demás, como ignorar una app o decidir a partir de qué volumen reacciona, está en **설정…** (Ajustes), en el icono de la barra de menús.
+Lo demás, como ignorar una app o decidir a partir de qué volumen reacciona, está en **Ajustes**, en el icono de la barra de menús.
 
-**¿No funciona?** Abre **연결 및 권한** (Conexión y permisos) en la ventana de la app. Verás qué falla y botones para arreglarlo. Si la música solo no se pausa con otras apps, casi siempre es por el permiso para medir el sonido.
+**¿No funciona?** Abre **Estado** en la ventana de la app. Verás qué falla y botones para arreglarlo. Si la música solo no se pausa con otras apps, casi siempre es por el permiso para medir el sonido.
+
+La app está en español, inglés, japonés, coreano y chino tradicional. Sigue el idioma de macOS y puedes cambiarlo en la pantalla **General**.
 
 ## En detalle
 
@@ -75,27 +78,42 @@ Pulsa un tema para abrirlo.
 
 | Pantalla | Qué puedes hacer |
 |---|---|
-| 재생 (Reproducción) | Ver el estado actual y su motivo, volver a poner la música, elegir qué pasa al acabar la lista, el color de los avisos de la barra de menús, el cambio automático, desactivarla un rato, abrir YouTube Music |
-| 기기 (Dispositivos) | Elegir en qué dispositivos sigue la música, sonido de prueba |
-| 앱 소리 (Sonido de las apps) | Ajustar la sensibilidad y oír un ejemplo, ver qué apps suenan ahora, ajustes de cada app (volumen, sensibilidad, duración) |
-| 연결 및 권한 (Conexión y permisos) | Ver qué falla, con botones para arreglarlo. Si algo requiere tu atención, aparece un signo de exclamación en la lista |
-| 로그 (Registro) | Ver en directo lo más reciente, abrirlo en otra ventana, exportarlo, guardarlo en un archivo |
-| 일반 (General) | Abrir al iniciar sesión, actualizaciones, 10 iconos para elegir, versión, guía, salir |
+| Reproducción | Ver el estado actual y su motivo, volver a poner la música, elegir qué pasa al acabar la lista, el color de los avisos de la barra de menús, la pausa automática, desactivarla un rato, abrir YouTube Music, elegir la app de música |
+| Dispositivos | Elegir en qué dispositivos sigue la música, sonido de prueba |
+| Sonido de apps | Ajustar la sensibilidad y oír un ejemplo, ver qué apps suenan ahora, ajustes de cada app (volumen, sensibilidad, duración) |
+| Llamadas | Elegir qué apps pausan la música al usar el micrófono, cuándo sigue tras la llamada, cuenta atrás en la barra de menús |
+| Estado | Ver qué falla, con botones para arreglarlo. Si algo requiere tu atención, aparece un signo de exclamación en la lista |
+| Registro | Ver en directo lo más reciente, abrirlo en otra ventana, exportarlo, guardarlo en un archivo |
+| General | Abrir al iniciar sesión, idioma, atajo, actualizaciones, 10 iconos para elegir, versión, guía, salir, repetir la configuración inicial, restablecer los ajustes |
 
-**Non-Stop Sound 정보** (Acerca de Non-Stop Sound), abajo a la izquierda, abre la ventana de información. Mientras la ventana está abierta, los menús de la parte superior de la pantalla ofrecen las mismas funciones.
+**Acerca de Non-Stop Sound**, abajo a la izquierda, abre la ventana de información. Mientras la ventana está abierta, los menús de la parte superior de la pantalla ofrecen las mismas funciones.
 
 </details>
 
 <details>
 <summary><b>El sonido de otras apps y la sensibilidad</b></summary>
 
-La música se pausa cuando el sonido de otra app alcanza el nivel fijado (de -70 a -20 dB, -60 dB por defecto) y dura el tiempo fijado. Puedes elegir 1, 3, 5 o 10 segundos. Por defecto es 1 segundo, y 3 para Windows App. En **앱 소리** (Sonido de las apps), **앱별 세부 설정** (Ajustes de cada app) permite ajustar o ignorar cada app.
+La música se pausa cuando el sonido de otra app alcanza el nivel fijado (de -70 a -20 dB, -60 dB por defecto) y dura el tiempo fijado. Puedes elegir 1, 3, 5 o 10 segundos. Por defecto es 1 segundo, y 3 para Windows App. En **Sonido de apps**, **Ajustes de cada app** permite ajustar o ignorar cada app.
 
 - Cuando un sonido supera el nivel, se considera que continúa hasta que baja 12 dB. Así la música no se enciende y se apaga en las partes más suaves de una voz. Nunca se extiende a sonidos por debajo de los -60 dB predeterminados.
-- **예시 듣기** (Oír un ejemplo) reproduce en el dispositivo de salida actual un sonido cuyo momento más fuerte coincide con el nivel. Si hay música, se pausa un momento y luego sigue. Se oye distinto según el volumen del Mac.
+- **Oír ejemplo** reproduce en el dispositivo de salida actual un sonido cuyo momento más fuerte coincide con el nivel. Si hay música, se pausa un momento y luego sigue. Se oye distinto según el volumen del Mac.
 - Si pones tú la música después de que otra app la pausara, sigue sonando hasta que esa app lleve más de 5 segundos en silencio. No se aplica a las demás pestañas de Chrome.
 - De las demás pestañas de Chrome solo se sabe si suenan, así que la sensibilidad no se aplica.
 - Sin el permiso de **grabación del audio del sistema** no se puede medir el volumen. La música no se pausa con otras apps y el icono de la barra de menús muestra una advertencia.
+
+</details>
+
+<details>
+<summary><b>En las llamadas</b></summary>
+
+La música se pausa cuando una app de llamadas usa el micrófono y sigue en pausa durante toda la llamada, aunque paren otros sonidos. Se elige en la pantalla **Llamadas**.
+
+- **Solo apps de llamadas** (por defecto): se pausa con Zoom, Microsoft Teams, Discord, FaceTime, Slack, Webex, KakaoTalk, LINE, Telegram, WhatsApp, Signal y las apps que añadas. Si usa el micrófono otra app, como una de dictado, la música sigue.
+- **Cualquier app**: se pausa con cualquier app que use el micrófono. Puedes excluir apps.
+- **Llamadas en Chrome**: solo cuenta como llamada si Chrome usa el micrófono y hay abierta una web de Google Meet, Teams, Zoom o Discord. La extensión solo mira si esa web está abierta y no ejecuta ni lee nada en ella.
+- Al terminar, la música puede seguir enseguida, tras unos segundos (3 por defecto) o cuando tú la pongas. Mientras tanto, la barra de menús muestra una cuenta atrás que puedes desactivar.
+
+La app solo mira qué app tiene abierto el micrófono y nunca escucha, así que no necesita permiso para usarlo. Si una app cierra el micrófono al silenciarte, puede parecer que la llamada terminó.
 
 </details>
 
@@ -104,12 +122,12 @@ La música se pausa cuando el sonido de otra app alcanza el nivel fijado (de -70
 
 Si la música para sin que la app lo haya pedido, se entiende que la has pausado tú y no se reanuda aunque suenen y paren otros sonidos. La barra de menús explica el motivo durante 5 segundos y después queda un icono de pausa.
 
-Para reanudarla, ponla en YouTube Music, pulsa **음악 다시 재생** (Volver a poner la música) en el menú o en la pantalla de reproducción, o apaga y enciende el cambio automático.
+Para reanudarla, ponla en YouTube Music, pulsa **Reanudar la música** en el menú o en la pantalla de reproducción, o apaga y enciende la pausa automática.
 
-Si pasan unos 4 segundos desde el final de una canción y no empieza otra, se entiende que la lista ha acabado y se hace lo que hayas elegido en **플레이리스트가 끝나면** (Al acabar la lista), en la pantalla de reproducción.
+Si pasan unos 4 segundos desde el final de una canción y no empieza otra, se entiende que la lista ha acabado y se hace lo que hayas elegido en **Al terminar la lista**, en la pantalla de reproducción.
 
-- **처음부터 다시 재생** (Volver a empezar, por defecto): empieza por la primera canción o, si no la encuentra, por la última. Si suena otra cosa, espera a que pare. Si no arranca en 10 segundos, o si se acaba nada más empezar tres veces seguidas, avisa de que no ha podido y se queda en pausa.
-- **멈추고 알려 주기** (Parar y avisar): avisa y se queda en pausa, como cuando la pausas tú.
+- **Empezar de nuevo** (por defecto): empieza por la primera canción o, si no la encuentra, por la última. Si suena otra cosa, espera a que pare. Si no arranca en 10 segundos, o si se acaba nada más empezar tres veces seguidas, avisa de que no ha podido y se queda en pausa.
+- **Parar y avisar**: avisa y se queda en pausa, como cuando la pausas tú.
 
 En estos casos no se entiende que la has pausado tú y la música sigue:
 
@@ -122,17 +140,26 @@ En estos casos no se entiende que la has pausado tú y la música sigue:
 </details>
 
 <details>
+<summary><b>Spotify (en pruebas)</b></summary>
+
+En la configuración inicial o en la pantalla **Reproducción** puedes elegir la app de Spotify para Mac en lugar de YouTube Music. Así no necesitas Chrome ni la extensión, pero sin ella todas las pestañas de Chrome cuentan como una sola app. macOS pregunta si la app puede controlar Spotify y puede volver a preguntar tras una actualización.
+
+**Solo se ha probado con un Spotify simulado, no con la app real.** Si la pruebas, cuéntame qué tal funciona.
+
+</details>
+
+<details>
 <summary><b>Actualizaciones</b></summary>
 
-Se eligen en la pantalla **일반** (General). La app comprueba si hay versiones nuevas una vez al día o a la semana.
+Se eligen en la pantalla **General**. La app comprueba si hay versiones nuevas una vez al día o a la semana.
 
-- **새 버전이 있으면 알림** (Avisar si hay una versión nueva, por defecto): avisa una vez en la barra de menús y muestra **설치** (Instalar), **변경 내용 보기** (Ver los cambios) y **이 버전 건너뛰기** (Omitir esta versión) en el menú y en la pantalla General.
-- **자동으로 설치** (Instalar automáticamente): instala y reinicia la app cuando no estás escuchando otra cosa ni tienes abierta su ventana.
-- **확인하지 않음** (No comprobar): solo lo comprueba cuando pulsas **지금 확인** (Comprobar ahora).
+- **Avisar si hay versión nueva** (por defecto): avisa una vez en la barra de menús y muestra **Instalar**, **Ver novedades** y **Omitir esta versión** en el menú y en la pantalla General.
+- **Instalar automáticamente**: instala y reinicia la app cuando no estás escuchando otra cosa ni tienes abierta su ventana.
+- **No buscar**: solo lo comprueba cuando pulsas **Buscar ahora**.
 
 Lo descargado solo se instala tras verificar su firma con una clave pública incluida en la app, y si la versión nueva no arranca se vuelve a la anterior. Los ajustes se conservan. La app también cambia la extensión por la nueva y hace que se recargue.
 
-**macOS retira el permiso de grabación del audio del sistema en cada actualización.** Sin la certificación de Apple ni un certificado de desarrollador, cada versión parece una app distinta. Hasta que lo permitas de nuevo, la música no se pausará con otras apps. Ve a **Ajustes del Sistema > Privacidad y seguridad > Grabación de pantalla y del audio del sistema** y activa Non-Stop Sound en la lista **Solo grabación del audio del sistema**. Si ya está activada, desactívala y actívala. Después pulsa **다시 켜기** (Reiniciar la app) en la app.
+**macOS retira el permiso de grabación del audio del sistema en cada actualización.** Sin la certificación de Apple ni un certificado de desarrollador, cada versión parece una app distinta. Hasta que lo permitas de nuevo, la música no se pausará con otras apps. Ve a **Ajustes del Sistema > Privacidad y seguridad > Grabación de pantalla y del audio del sistema** y activa Non-Stop Sound en la lista **Solo grabación del audio del sistema**. Si ya está activada, desactívala y actívala. Después pulsa **Volver a abrir** en la app.
 
 </details>
 
@@ -142,13 +169,16 @@ Lo descargado solo se instala tras verificar su firma con una clave pública inc
 | Qué | Para qué |
 |---|---|
 | macOS: grabación del audio del sistema | Mide el volumen de las demás apps. Solo usa el valor máximo y nunca guarda ni envía el sonido |
+| macOS: automatización (solo si eliges Spotify) | Reproduce y pausa Spotify y consulta su estado |
 | Chrome: acceso a `music.youtube.com`, ejecución de scripts | Reproduce y pausa la pestaña de música y averigua por qué se paró |
+| Chrome: acceso a las webs de Google Meet, Teams, Zoom y Discord | Solo mira si hay abierta una web de llamadas. No ejecuta nada en ella |
 | Chrome: mensajería nativa | Permite que la extensión hable con la app de este Mac |
 | Chrome: almacenamiento, alarmas | Recuerda dentro de Chrome la dirección de la última canción y reintenta cada 30 segundos una conexión perdida |
 
+- Pausar en las llamadas y usar el atajo no requiere más permisos.
 - La app y la extensión solo se comunican dentro de este Mac.
-- La app se conecta a internet solo para las actualizaciones. Pregunta a GitHub por la última versión y descarga el archivo al instalar. Solo envía el nombre del repositorio y la versión que descarga, nunca tus ajustes, registros ni la versión actual de la app o de macOS. Como en cualquier conexión, GitHub puede ver tu dirección IP. Con **확인하지 않음** (No comprobar), no se conecta por su cuenta.
-- De las demás pestañas solo ve si suenan. No tiene permiso para leer sus direcciones ni sus títulos.
+- La app se conecta a internet solo para las actualizaciones. Pregunta a GitHub por la última versión y descarga el archivo al instalar. Solo envía el nombre del repositorio y la versión que descarga, nunca tus ajustes, registros ni la versión actual de la app o de macOS. Como en cualquier conexión, GitHub puede ver tu dirección IP. Con **No buscar**, no se conecta por su cuenta.
+- De las pestañas que no son de música ni de llamadas solo ve si suenan. No tiene permiso para leer su dirección ni su título.
 - El título de la canción actual se muestra en la app, pero no se guarda.
 - En los ajustes de la app quedan el nombre y el ID de los dispositivos elegidos, y el nombre y las reglas de las apps que han sonado.
 
@@ -157,9 +187,9 @@ Lo descargado solo se instala tras verificar su firma con una clave pública inc
 <details>
 <summary><b>Registro</b></summary>
 
-La parte inferior de la pantalla de registro muestra en directo las últimas 300 líneas, y **로그 보기** (Ver el registro) lo abre entero en otra ventana. Se conserva hasta 1 MB, solo en memoria, y desaparece al salir de la app.
+La parte inferior de la pantalla de registro muestra en directo las últimas 300 líneas, y **Ver registro** lo abre entero en otra ventana. Se conserva hasta 1 MB, solo en memoria, y desaparece al salir de la app.
 
-Si activas **로그를 파일로 저장** (Guardar el registro en un archivo), también se guarda en `NonStopSound.log`, en la carpeta que elijas. Al superar el tamaño fijado (1, 5 o 20 MB) se borran las líneas más antiguas. La carpeta predeterminada es `~/Library/Logs/NonStopSound`.
+Si activas **Guardar el registro en un archivo**, también se guarda en `NonStopSound.log`, en la carpeta que elijas. Al superar el tamaño fijado (1, 5 o 20 MB) se borran las líneas más antiguas. La carpeta predeterminada es `~/Library/Logs/NonStopSound`.
 
 Registra cuándo empieza y acaba el sonido de cada app, su volumen y duración, por qué se pausó o siguió la música, las órdenes enviadas a la pestaña de música y su resultado, y los cambios de permisos y conexión. No registra títulos de canciones ni datos de las pestañas. Cada app tiene un máximo de 10 líneas por minuto y el resto se resume en un número.
 
@@ -168,12 +198,13 @@ Registra cuándo empieza y acaba el sonido de cada app, su volumen y duración, 
 <details>
 <summary><b>Limitaciones conocidas</b></summary>
 
-- Solo controla YouTube Music en Google Chrome. El sonido de otros navegadores se trata como el de cualquier app.
+- Solo controla YouTube Music en Google Chrome. El sonido de otros navegadores se trata como el de cualquier otra app.
 - Si añades la extensión a varios perfiles de Chrome, solo funciona el primero que se conecta.
 - Que la hayas pausado tú o que haya acabado la lista se deduce del estado de la página de YouTube Music. Puede fallar si el sitio cambia. Las pruebas automáticas usan una página simulada, no el sitio real.
 - No se puede aplicar la sensibilidad a las demás pestañas de Chrome. Hasta un sonido muy bajo puede pausar la música.
 - También se compila para Mac con Intel, pero no se ha probado en ninguno.
-- Las pantallas y el registro solo están en coreano.
+- Salvo el coreano, las traducciones de la app no las ha revisado un hablante nativo.
+- Spotify no se ha probado con la app real.
 
 </details>
 
@@ -197,6 +228,6 @@ Para compilar y ejecutar las pruebas sin instalar, usa `./build.sh --check`.
 
 ## Colabora
 
-La compilación, las pruebas y la estructura del código están en [CONTRIBUTING.md](../CONTRIBUTING.md), y los cambios de cada versión en [CHANGELOG.md](../CHANGELOG.md), ambos en coreano. Esta traducción no la ha revisado un hablante nativo, así que las correcciones son bienvenidas.
+La compilación, las pruebas y la estructura del código están en [CONTRIBUTING.md](../CONTRIBUTING.md), y los cambios de cada versión en [CHANGELOG.md](../CHANGELOG.md), ambos en coreano. Esta traducción no la ha revisado un hablante nativo, así que las correcciones son bienvenidas. La [guía de traducción (en inglés)](../translations/GUIDE.md) explica cómo corregir un texto o añadir un idioma, sin saber programar.
 
 [Licencia MIT](../LICENSE), también para los dibujos y los iconos.

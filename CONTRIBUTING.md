@@ -1,5 +1,7 @@
 # 개발 안내
 
+어색한 번역을 고치거나 새 언어를 더하려면 [번역 안내](translations/GUIDE.ko.md)([English](translations/GUIDE.md))만 보면 됩니다. 빌드하지 않아도 됩니다.
+
 ## 필요한 것
 
 | 도구 | 버전 | 쓰는 곳 |
@@ -7,6 +9,7 @@
 | macOS | 14.4 이상 | 앱 |
 | Apple 명령줄 도구 (`xcode-select --install`) | macOS 14.4 이상의 SDK | 앱 빌드. Xcode 프로젝트는 없습니다 |
 | Google Chrome | 116 이상 | 앱을 쓸 때와 크롬 시험 |
+| Python 3 | 3.9 이상. 명령줄 도구에 들어 있습니다 | 번역 파일 확인과 빌드. 설치할 패키지는 없습니다 |
 | Node.js | 18.2 이상 | 크롬 시험에만. 설치할 패키지는 없습니다 |
 
 마지막으로 확인한 환경은 macOS 27.3(Apple Silicon), Swift 6.4.4, Chrome 159, Node.js 26.15입니다. 인텔 맥에서는 시험하지 않았습니다.
@@ -19,7 +22,7 @@
 ./build.sh --check
 ```
 
-크롬까지 함께 시험합니다. 전부 돌리면 3~4분쯤 걸립니다.
+크롬까지 함께 시험합니다. 전부 돌리면 4~5분쯤 걸립니다.
 
 ```bash
 node tests/run.mjs
@@ -56,11 +59,11 @@ node tests/run.mjs owner queue
 
 시험은 임시 폴더에 만든 시험용 앱, 버릴 크롬 프로필, 흉내 낸 음악 페이지(`localhost`)로 돌아갑니다. 설치된 앱과 그 설정, 개발자의 크롬 프로필과 연결 파일은 쓰지 않습니다. 끝나거나 실패하거나 Ctrl-C를 누르면 띄운 것과 임시 파일을 정리합니다.
 
-- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages`, `clicks`, `about`, `logs`, `permission`, `upgrade` 는 앱 창도 띄웁니다. 쓰고 있는 앱과 똑같이 생겼으니 헷갈리지 마세요. `clicks` 가 도는 동안에는 그 창을 누르지 마세요.
+- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages`, `clicks`, `about`, `logs`, `permission`, `upgrade`, `calls`, `guide`, `firstrun`, `languages`, `shortcut`, `spotify` 는 앱 창도 띄웁니다. 쓰고 있는 앱과 똑같이 생겼으니 헷갈리지 마세요. `clicks` 가 도는 동안에는 그 창을 누르지 마세요.
 - `preview` 는 지금 출력 기기로 -60 dB의 아주 작은 소리를 냅니다. 크롬도 거의 들리지 않는 소리를 냅니다.
 - `about` 과 `upgrade` 는 이 맥에 띄운 가짜 GitHub에 묻습니다. `upgrade` 는 시험용 앱을 실제로 두 번 업데이트하고 한 번 되돌립니다. 진짜 GitHub에는 접속하지 않습니다.
-- `pages`, `about`, `logs`, `permission` 은 화면을 `build/screens` 에 그림으로 남깁니다. 눈으로 확인하기 위한 것입니다.
-- 다른 앱의 소리, 출력 기기 변경, 측정 권한은 흉내 냅니다. 실제 YouTube Music도 시험하지 않습니다. 이런 부분을 바꿨다면 설치해서 직접 확인하세요.
+- `pages`, `about`, `logs`, `permission`, `firstrun`, `languages` 는 화면을 `build/screens` 에 그림으로 남깁니다. 눈으로 확인하기 위한 것입니다.
+- 다른 앱의 소리와 마이크 사용, Spotify, 출력 기기 변경, 측정 권한은 흉내 냅니다. 단축키는 macOS에 실제로 등록하지만 누르는 것은 같은 이벤트를 보내 흉내 냅니다. 실제 YouTube Music과 Spotify, 통화 앱도 시험하지 않습니다. 이런 부분을 바꿨다면 설치해서 직접 확인하세요.
 
 시험용 앱은 `tests/lib/testapp.mjs` 가 소스를 복사한 뒤 몇 군데를 바꿔 만듭니다. 배포하는 앱에 소켓이나 연결 이름을 바꾸는 통로를 두지 않기 위해서입니다. 바꿀 곳을 정확히 한 군데 찾지 못하면 어느 파일의 어떤 글인지 알리고 멈춥니다. 그때는 그 파일의 `EDITS` 를 소스에 맞추세요.
 
@@ -82,6 +85,9 @@ node tests/run.mjs owner queue
 | `Meter.swift` | 앱별 소리 크기 측정과 권한 확인 |
 | `Switcher.swift` | 음악을 언제 멈추고 이어 틀지 정하는 규칙 |
 | `Hold.swift` | 직접 멈췄거나 플레이리스트가 끝났을 때 멈춰 두는 규칙 |
+| `Mic.swift` | 마이크를 쓰는 앱을 통화로 볼지, 끝난 뒤 언제 이어 틀지 |
+| `Player.swift`, `Spotify.swift` | 이어서 재생할 음악 앱. YouTube Music은 `Bridge.swift` 가 맡습니다 |
+| `Hotkey.swift` | 자동 전환 단축키 |
 | `Sensitivity.swift` | 소리 민감도와 앱별 기준, 이어진 소리 판단 |
 | `Preview.swift` | 예시를 듣는 동안 음악을 멈췄다 이어 트는 순서 |
 | `Notice.swift` | 메뉴 막대 알림의 색과 깜빡임 |
@@ -90,7 +96,9 @@ node tests/run.mjs owner queue
 | `Extension.swift` | 크롬에서 도는 확장 프로그램이 최신인지 확인 |
 | `Settings.swift` | 저장되는 설정, 테스트음 |
 | `Model.swift` | 창에 보이는 현재 값, 상태 문구, 앱 목록 순서 |
-| `Pages.swift`, `SoundsPage.swift` | 앱 창의 화면들 |
+| `Pages.swift`, `SoundsPage.swift`, `CallsPage.swift` | 앱 창의 화면들 |
+| `Guide.swift` | 첫 설정 |
+| `Phrase.swift` | 언어 고르기와 번역된 글 찾기 |
 | `Menus.swift` | 위쪽 메뉴, 메뉴 막대 아이콘의 메뉴, 도움말 |
 | `LogView.swift` | 로그 창과 로그 화면이 함께 쓰는 글, 실시간 최근 기록 |
 | `Windows.swift` | 로그와 사용법 창, 연결 및 권한 상태의 내용 |
@@ -103,7 +111,9 @@ node tests/run.mjs owner queue
 | `Log.swift`, `SoundLog.swift` | 로그 보관과 저장, 앱별 소리 기록 |
 | `Info.plist` | 앱 정보와 권한 안내 문구 |
 | `build.sh` | 빌드, 자체 테스트, 설치 |
-| `extension/` | 크롬 확장 프로그램 |
+| `translations/` | 앱에 보이는 모든 글. 언어마다 파일 하나 |
+| `tools/translations.py` | 번역 파일 확인, 앱과 확장에 넣기 |
+| `extension/` | 크롬 확장 프로그램. `_locales` 는 빌드할 때 만들어집니다 |
 | `icons/`, `icons/source/` | 앱 아이콘 그림과 그 원본 SVG |
 | `tools/extension-icons.swift` | 확장 프로그램 아이콘 만들기 |
 | `tools/release.sh`, `tools/signing.swift`, `tools/check-secrets.sh` | 릴리스, 업데이트 서명, 비밀 키가 들어갔는지 확인 |
@@ -134,6 +144,8 @@ node tests/run.mjs owner queue
 | `title` | 곡 제목. 화면에만 쓰고 로그에 남기지 않습니다 |
 | `version` | 확장 버전. 1.5 이하의 앱과 함께 쓰던 확장은 보내지 않습니다 |
 | `stop` | 멈춘 까닭. `us` 앱의 지시, `paused` 지시 없이 멈춤, `ended` 끝까지 재생, `changing` 곡이 바뀌는 중, `asking` 계속 듣는지 묻는 창, `unknown` 재생을 본 적 없음 |
+| `musicSounds` | 음악 탭에서 소리가 나는지. Spotify를 골랐을 때 다른 소리로 봅니다. 1.7 이하는 보내지 않습니다 |
+| `call` | 통화 사이트가 열려 있는지. 1.7 이하는 보내지 않습니다 |
 | `finished` | 끝난 곡이 건너뛰지 않고 90% 이상 나왔는지 |
 | `restarted` | 끝난 플레이리스트를 `first` 첫 곡과 `last` 마지막 곡 중 어디부터 틀었는지 |
 
@@ -156,6 +168,12 @@ node tests/run.mjs owner queue
 - 다시 틀 때 10초 안에 시작되지 않거나, 5초 이상 나오지 못하고 또 끝나는 일이 세 번 이어지면 멈춰 둡니다.
 - 음악이 다시 나오거나, **음악 다시 재생** 을 누르거나, 자동 전환을 껐다 켜면 풀립니다.
 
+**통화** (`Mic.swift`)
+
+- 고른 앱이 마이크를 0.6초 넘게 열고 있으면 멈춥니다. 크롬은 통화 사이트가 열려 있을 때만 셉니다.
+- macOS가 프로세스마다 알려 주는 `kAudioProcessPropertyIsRunningInput` 만 읽습니다. 소리를 받지 않으므로 마이크 권한도, 마이크 사용 표시도 필요 없습니다. 이 앱이 마이크 입력을 여는 코드는 넣지 마세요.
+- 끝난 뒤 기다리는 동안 다시 열면 기다리기를 그만두고 계속 멈춰 둡니다.
+
 **민감도** (`Sensitivity.swift`)
 
 - 기준은 -70~-20 dB이고 기본값은 -60 dB입니다. 한 번 넘은 소리는 12 dB 작아질 때까지 이어진 것으로 보되, -60 dB보다 작은 소리까지 넓히지는 않습니다.
@@ -168,11 +186,20 @@ node tests/run.mjs owner queue
 swift tools/extension-icons.swift icons/1-cat.png extension/icons
 ```
 
+**화면의 글 더하기**: 코드에 바로 적지 않고 `translations/` 의 모든 언어 파일에 같은 이름으로 넣은 뒤 `L("묶음.이름", ["값": 값])` 으로 씁니다. 번역하지 못한 언어에는 영어를 그대로 넣어 주세요. `static let` 에 담으면 언어를 바꿔도 그대로 남으니 `static var` 로 계산합니다. `python3 tools/translations.py` 가 빠진 글과 코드에 바로 적은 글을 찾아 줍니다. 빌드와 시험, 풀 리퀘스트에서도 돌아갑니다.
+
+글을 JSON으로 둔 것은 GitHub의 편집 화면이 틀린 곳을 색으로 보여 주고, 몇째 줄이 틀렸는지 알려 줄 수 있고, 크롬 확장도 같은 형식을 쓰기 때문입니다. Apple의 `.strings` 는 줄 끝의 세미콜론 하나로 파일 전체가 읽히지 않습니다.
+
+**README 고치기**: `README.md` 와 `docs/README.*.md` 는 같은 내용을 다섯 언어로 적은 것입니다. **하나를 고치면 나머지도 같은 커밋에서 함께 고칩니다.** 버튼 이름은 그 언어의 번역 파일에 있는 것을 씁니다. `python3 tools/translations.py` 가 제목, 그림, 코드 블록의 수가 같은지 확인합니다. 그림의 글은 `docs/story/언어.json` 에 있습니다.
+
+**통화 앱 더하기**: `Mic.swift` 의 `CallApp` 목록에 이름과 앱 ID를 넣습니다. 앱 ID는 설치된 앱에서 `mdls -name kMDItemCFBundleIdentifier 앱경로` 로 확인합니다. 지금 있는 것은 설치된 앱, Apple의 앱 조회 서비스, Homebrew의 cask 자료로 확인했습니다. 크롬 통화 사이트는 `extension/background.js` 의 `CALLS`, `extension/manifest.json` 의 `host_permissions`, 다섯 언어의 README를 함께 고칩니다.
+
 **설정 더하기**
 
 1. `Settings.swift` 에 `@Published` 값을 만들고 `didSet` 에서 저장합니다. `init()` 에서 읽고, 저장된 값이 없으면 지금까지의 동작이 되게 합니다.
 2. `Pages.swift` 나 `SoundsPage.swift` 의 알맞은 화면에 넣습니다. 메뉴에도 필요하면 `Menus.swift` 에 넣습니다.
-3. 규칙이 바뀌면 화면과 떨어진 형식에 두고 자체 테스트를 더합니다.
+3. 키를 `choices` 에 넣습니다. 그래야 **설정 초기화** 로 처음 값이 되고, 첫 설정을 끝내지 않고 닫았을 때 되돌아갑니다.
+4. 규칙이 바뀌면 화면과 떨어진 형식에 두고 자체 테스트를 더합니다.
 
 **정보 창 채우기**: 개발자 소개, GitHub 주소, 저장소 이름은 `About.swift` 의 `AboutInfo` 맨 위 세 줄에만 있습니다. 소개를 비워 두면 창에 보이지 않습니다. 주소는 `https://github.com/` 으로 시작해야 하고, 저장소는 `이름/저장소` 꼴이어야 합니다. 꼴이 틀리면 자체 테스트가 실패합니다. 저장소가 비어 있으면 업데이트도 확인하지 않습니다.
 
@@ -231,6 +258,10 @@ printf '#!/bin/sh\nexec tools/check-secrets.sh\n' > .git/hooks/pre-commit && chm
 2. `Installer.swift` 가 파일과 서명을 받아 서명을 확인한 뒤에만 풉니다. 풀기 전에 경로와 링크를, 푼 뒤에 앱 ID, 버전, 필요한 macOS, 코드 서명을 확인합니다.
 3. 쓰던 실행 파일을 `--finish-update` 로 한 번 더 띄우고 앱이 끝납니다. 띄운 쪽이 두 앱의 자리를 한 번에 맞바꾸고 새 앱을 켭니다.
 4. 새 앱은 켜지고 2초 뒤에 `update-started` 파일로 알립니다. 30초 안에 알리지 않으면 되돌리고 쓰던 앱을 켭니다.
+
+## 기본 단축키를 ⌃⌥⌘N으로 정한 까닭
+
+2026년 12월에 [맥](https://support.apple.com/en-us/102650), [크롬](https://support.google.com/chrome/answer/157179), [Slack](https://slack.com/help/articles/201374536), [Zoom](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0067050), Windows의 단축키 문서를 찾아 겹치지 않는 것을 확인했습니다. VS Code, Rectangle, Photoshop의 문서는 읽지 못해 확인하지 못했습니다. ⌃⌥⌘ 묶음에서 8, 쉼표, 마침표는 macOS가 씁니다. 앱은 macOS가 쓰거나 다른 앱이 먼저 독점해 등록한 단축키를 받지 않지만, 다른 앱이 메뉴로만 쓰는 단축키는 알 수 없습니다.
 
 ## 서명과 권한
 

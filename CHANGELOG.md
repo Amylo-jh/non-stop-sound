@@ -2,6 +2,20 @@
 
 앱 버전 기준입니다. 날짜는 그 버전의 커밋 날짜입니다. 1.1.1보다 앞선 버전은 커밋으로 남아 있지 않습니다.
 
+## 1.12.0 - 2026-12-28
+
+- **통화할 때 멈추기**: Zoom, Teams, Discord, FaceTime 같은 통화 앱이 마이크를 쓰면 음악을 멈추고, 끝나면 이어 틉니다. 새 **통화** 화면에서 앱을 더하거나 빼고, 어떤 앱이든 마이크를 쓰면 멈추게 하거나 끌 수 있습니다. 크롬은 Google Meet, Teams, Zoom, Discord 웹사이트가 열려 있을 때만 통화로 봅니다. 마이크 권한은 필요 없습니다.
+- 통화가 끝난 뒤 바로, 몇 초 뒤(기본값 3초), 직접 틀 때까지 가운데 고릅니다. 기다리는 동안 메뉴 막대에 남은 시간이 보입니다.
+- **다섯 언어**: 한국어, 영어, 일본어, 번체 중국어, 스페인어. macOS의 언어를 따르고 **일반** 화면에서 바로 바꿀 수 있습니다. 한국어 말고는 아직 원어민이 확인하지 않았습니다. 고쳐 주실 분은 [번역 안내](https://github.com/Amylo-jh/non-stop-sound/blob/main/translations/GUIDE.ko.md)를 봐 주세요.
+- **단축키**: 어디서든 ⌃⌥⌘N으로 자동 전환을 켜고 끕니다. 다른 것으로 바꿀 수 있습니다. 쓰던 분에게는 꺼져 있으니 **일반** 화면에서 켜세요.
+- **Spotify (시험 중)**: YouTube Music 대신 고를 수 있습니다. 흉내 낸 Spotify로만 시험했고 진짜 앱에서는 아직 확인하지 못했습니다.
+- **첫 설정**을 한 단계씩 안내합니다. 쓰던 분도 **일반** 화면 맨 아래의 **첫 설정 다시 하기** 로 볼 수 있고, 끝내지 않고 닫으면 아무것도 바뀌지 않습니다.
+- **설정 초기화** 를 넣었습니다.
+- 소리 측정 권한이 비슷한 이름의 다른 권한과 헷갈리지 않게 안내를 고쳤습니다.
+- 크롬 확장 프로그램이 1.8이 되었습니다. 통화 사이트가 열려 있는지 확인하는 권한이 늘었습니다.
+
+**In English:** Pauses for calls, five languages, a keyboard shortcut, Spotify (testing) and a guided setup. After updating, macOS asks you to allow System Audio Recording again. See the [English README](https://github.com/Amylo-jh/non-stop-sound/blob/main/docs/README.en.md).
+
 ## 1.11.0 - 2026-12-28
 
 GitHub에 처음 공개하는 버전입니다.
