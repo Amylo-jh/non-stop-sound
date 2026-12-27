@@ -20,6 +20,11 @@ export default async (t) => {
   t.clear("granted");
   await t.sleep(1200);
   await shot("sounds-denied-light", "size-760x560");
+  await shot("general-light", "light", "page-general", "size-760x560");
+  await shot("general-light-small", "size-640x440");
+  await shot("general-dark-small", "dark");
+  await shot("general-dark", "size-760x1250");
+  await shot("devices-light", "light", "page-devices", "size-760x560");
   await shot("playback-light", "page-playback", "size-760x1250");
   await shot("playback-dark", "dark");
   await shot("status-dark", "page-status");

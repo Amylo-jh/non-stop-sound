@@ -25,6 +25,14 @@ extension AppDelegate {
         }
 
         for page in Page.allCases where take("page-" + page.rawValue) { openSettings(page) }
+        if take("choose-devices") { settings.allDevices = false }
+        // 내용은 "누를 것의 이름|가로 위치(0~1)". 이름을 비우면 첫 체크 상자다.
+        if let text = try? String(contentsOf: testBase.appendingPathComponent("click"), encoding: .utf8), take("click") {
+            let parts = text.components(separatedBy: "|")
+            testClick(window, parts[0], Double(parts[1]) ?? 0.5)
+        }
+        if let key = try? String(contentsOf: testBase.appendingPathComponent("key"), encoding: .utf8), take("key") { testKey(window, key) }
+        if testHas("watch-ui") { Log.shared.add("시험 화면: 펼침 \(model.showDetails), 고른 기기 \(settings.devices.count), 아이콘 \(settings.icon ?? "기본"), 초점 \(testFocus())") }
         if take("details") { model.showDetails = true }
         for (width, height) in [(760, 560), (640, 440), (760, 1250)] where take("size-\(width)x\(height)") {
             window.setContentSize(NSSize(width: width, height: height))

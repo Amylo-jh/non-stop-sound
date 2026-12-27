@@ -45,3 +45,55 @@ func testSave(_ data: Data?, _ name: String) {
     guard let data, let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) else { return }
     try? png.write(to: testBase.appendingPathComponent(name), options: .atomic)
 }
+
+/// 창에서 이름이 맞는 것을 찾아 정한 가로 위치를 진짜 클릭처럼 누른다.
+func testClick(_ window: NSWindow, _ label: String, _ at: Double) {
+    // SwiftUI는 손쉬운 사용 도구가 붙었을 때에만 요소를 만든다.
+    NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+    var seen: [String] = []
+    func find(_ element: Any, _ depth: Int) -> NSRect? {
+        guard depth < 60, let item = element as? NSObject else { return nil }
+        func get<T>(_ name: String, _ type: T.Type) -> T? { item.responds(to: Selector((name))) ? item.value(forKey: name) as? T : nil }
+        let role = get("accessibilityRole", String.self) ?? "", name = get("accessibilityLabel", String.self) ?? ""
+        seen.append("\(role):\(name):\(Int((get("accessibilityFrame", NSValue.self)?.rectValue ?? .zero).width))")
+        let frame = get("accessibilityFrame", NSValue.self)?.rectValue ?? .zero
+        // 이름을 비우면 기기 줄의 체크 상자. "모든 기기"의 스위치는 좁다.
+        if label.isEmpty ? role == "AXCheckBox" && frame.width > 60 : name == label && role == "AXButton" { return frame }
+        for child in get("accessibilityChildren", [Any].self) ?? [] { if let found = find(child, depth + 1) { return found } }
+        return nil
+    }
+    guard let frame = find(window, 0) else { return Log.shared.add("시험 클릭: 찾지 못함 \(label) / \(seen.joined(separator: " "))") }
+    let point = window.convertPoint(fromScreen: NSPoint(x: frame.minX + frame.width * at, y: frame.midY))
+    Log.shared.add("시험 클릭: \(label) 너비 \(Int(frame.width))")
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                       windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        NSApp.postEvent(event, atStart: false)
+    }
+}
+
+/// 키보드 초점이 있는 것의 이름.
+func testFocus() -> String {
+    guard let item = NSApp.accessibilityFocusedUIElement as? NSObject else { return "없음" }
+    func text(_ name: String) -> String { item.responds(to: Selector((name))) ? item.value(forKey: name) as? String ?? "" : "" }
+    return "\(text("accessibilityRole")):\(text("accessibilityLabel"))"
+}
+
+/// 개발자가 쓰던 앱에서 초점을 빼앗지 않고 키보드를 시험하려고, 뒤에 있어도 앞에 있는 창처럼 답한다.
+private final class KeyWindow: NSWindow {
+    override var isKeyWindow: Bool { true }
+}
+
+func testKey(_ window: NSWindow, _ name: String) {
+    if !(window is KeyWindow) {
+        object_setClass(window, KeyWindow.self)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+    }
+    if name == "tab" { return window.selectNextKeyView(nil) }
+    let (text, code): (String, UInt16) = ["space": (" ", 49), "return": ("\r", 36)][name]!
+    for type in [NSEvent.EventType.keyDown, .keyUp] {
+        window.sendEvent(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                          windowNumber: window.windowNumber, context: nil, characters: text,
+                                          charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)
+    }
+}

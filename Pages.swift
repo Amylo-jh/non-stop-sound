@@ -209,10 +209,11 @@ private struct DevicesPage: View {
                 } icon: {
                     Image(systemName: row.kind.icon).frame(width: 22)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())      // 이름 오른쪽의 빈 곳도 눌리게 한다
             }
             .toggleStyle(.checkbox)
             .disabled(settings.allDevices)
-            Spacer()
             if settings.failedTone == row.id { Text("재생 실패").font(.caption).foregroundStyle(.red) }
             Button("테스트음") { settings.playTone(row) }
                 .disabled(!row.connected)

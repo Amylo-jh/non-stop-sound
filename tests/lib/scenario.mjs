@@ -41,6 +41,7 @@ async function start() {
   mkdirSync(`${base}/Google/Chrome`, { recursive: true });
   mkdirSync(`${app}/Contents/MacOS`, { recursive: true });
   cpSync(`${temp}/NonStopSound`, `${app}/Contents/MacOS/NonStopSound`);
+  cpSync(`${root}/icons`, `${app}/Contents/Resources/icons`, { recursive: true });
   cpSync(`${root}/Info.plist`, `${app}/Contents/Info.plist`);
   execFileSync("plutil", ["-replace", "CFBundleIdentifier", "-string", id, `${app}/Contents/Info.plist`]);
   execFileSync("codesign", ["--force", "--sign", "-", app], { stdio: "ignore" });
@@ -48,6 +49,7 @@ async function start() {
   for (const key of ["setupDone", "allDevices"]) defaults("write", id, key, "-bool", "true");
   defaults("write", id, "apps", "-dict", "com.google.Chrome", "Google Chrome", "com.apple.finder", "Finder", "com.example.closed", "꺼진 앱", "other", "다른 앱");
   defaults("write", id, "sensitivities", "-dict", "com.example.closed", "-float", "-35");
+  defaults("write", id, "AppleKeyboardUIMode", "-int", "2");      // Tab으로 버튼까지 옮겨 간다
   child = spawn(`${app}/Contents/MacOS/NonStopSound`, ["--log-to", `${base}/log.txt`], { stdio: "ignore" });
   await sleep(800);
   pages = await servePages();

@@ -179,6 +179,7 @@ final class ViewModel: ObservableObject {
     @Published var rows: [String: SoundRow] = [:]
     @Published var order = SoundOrder()        // 지금 소리 나는 앱이 먼저
     @Published var details = SoundOrder()      // 출력을 열어 둔 앱이 먼저
+    @Published var overDetails = false         // 그 줄 위에 포인터가 있는지
     @Published var showDetails = false         // 앱별 세부 설정을 펼쳤는지
     @Published var needsRestart = false
     @Published var login = false
