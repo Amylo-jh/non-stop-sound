@@ -68,6 +68,7 @@ struct SoundLog {
                     o.measuredSince = now
                 }
                 o.loud = o.loud || r.isLoud
+                if case .waiting = r.measure { o.measuredSince = now }
                 if !o.loud, !o.quietNoted, failure == nil, now.timeIntervalSince(o.measuredSince) >= 10 {
                     o.quietNoted = true
                     lines.append((r.id, "출력만 열어 둠: \(label), 들리는 소리 없음 (10초 동안 최대 \(decibels(o.peak)))"))

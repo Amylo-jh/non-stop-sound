@@ -138,6 +138,7 @@ struct Reading: Equatable {
         case peak(Float)
         case tab                 // 크롬 탭. 확장 프로그램이 소리가 난다고 알려 줬다
         case failed(String)      // 재지 못한 까닭
+        case waiting             // 측정기를 준비하는 중
     }
 
     let id: String
@@ -149,7 +150,7 @@ struct Reading: Equatable {
         switch measure {
         case .peak(let peak): return Meter.isLoud(peak)
         case .tab: return true
-        case .failed: return false
+        case .failed, .waiting: return false
         }
     }
 
@@ -158,6 +159,7 @@ struct Reading: Equatable {
         case .peak(let peak): return decibels(peak)
         case .tab: return "크롬 탭"
         case .failed(let reason): return "측정 못 함: \(reason)"
+        case .waiting: return "측정 준비 중"
         }
     }
 
@@ -168,7 +170,7 @@ struct Reading: Equatable {
             guard let old = result[r.id] else { result[r.id] = r; continue }
             switch (old.measure, r.measure) {
             case (.peak(let a), .peak(let b)) where b > a: result[r.id] = r
-            case (.failed, .peak): result[r.id] = r
+            case (.failed, .peak), (.waiting, .peak), (.waiting, .failed): result[r.id] = r
             default: break
             }
         }
@@ -186,6 +188,7 @@ struct Reading: Equatable {
         check(r(.peak(0.00101)).isLoud, "기준보다 조금 크면 소리로 친다")
         check(!r(.failed("권한 없음")).isLoud, "재지 못한 앱은 음악을 막지 않는다")
         check(merged([r(.peak(0.1)), r(.peak(0.5)), r(.failed("x"))]) == [r(.peak(0.5))], "프로세스가 여럿이면 가장 큰 값을 쓴다")
+        check(!r(.waiting).isLoud && merged([r(.waiting), r(.peak(0.5))]) == [r(.peak(0.5))], "준비하는 동안에는 소리로 치지 않는다")
         check(decibels(0.1) == "-20 dB" && decibels(0) == "무음", "크기를 dB로 적는다")
         return ok
     }
@@ -193,26 +196,55 @@ struct Reading: Equatable {
 
 /// 출력을 열어 둔 앱들의 소리 크기를 잰다.
 final class Listener {
+    /// 측정기를 만드는 일은 사용자가 허용 창에 답할 때까지 멈춰 있을 수 있다. 앱이 함께 멈추지 않게 따로 한다.
+    private static let queue = DispatchQueue(label: "local.nonstopsound.meter")
     private var meters: [AudioObjectID: Meter] = [:]
+    private var pending = Set<AudioObjectID>()
     private var failed: [AudioObjectID: (failure: MeterFailure, at: Date)] = [:]
+    private var asked = false
+    private var round = 0               // stop() 뒤에 늦게 끝난 준비를 버리기 위한 번호
 
     func measure(_ running: [AudioObjectID: SoundSource]) -> [Reading] {
+        guard MeterPermission.isGranted else {
+            // 권한이 없어도 하나를 만들어 보아야 macOS가 허용 여부를 묻는다. 켤 때마다 한 번이면 된다.
+            if !asked, let id = running.keys.first {
+                asked = true
+                Self.queue.async { _ = try? Meter(process: id) }
+            }
+            return Reading.merged(running.values.map { Reading(id: $0.id, name: $0.name, measure: .failed("소리 측정 권한 없음")) })
+        }
         meters = meters.filter { running[$0.key] != nil }
         failed = failed.filter { running[$0.key] != nil && Date().timeIntervalSince($0.value.at) < 30 }
-        // 권한이 없어도 하나를 만들어 보아야 macOS가 허용 여부를 묻는다.
-        for id in running.keys where meters[id] == nil && failed[id] == nil {
-            do { meters[id] = try Meter(process: id) }
-            catch let failure as MeterFailure { failed[id] = (failure, Date()) }
-            catch {}
-        }
+        for id in running.keys where meters[id] == nil && failed[id] == nil && !pending.contains(id) { prepare(id) }
         return Reading.merged(running.map { id, source in
             let measure: Reading.Measure
-            if !MeterPermission.isGranted { measure = .failed("소리 측정 권한 없음") }
-            else if let meter = meters[id] { measure = .peak(meter.takePeak()) }
-            else { measure = .failed(failed[id]?.failure.text ?? "준비 중") }
+            if let meter = meters[id] { measure = .peak(meter.takePeak()) }
+            else if let failure = failed[id]?.failure { measure = .failed(failure.text) }
+            else { measure = .waiting }
             return Reading(id: source.id, name: source.name, measure: measure)
         })
     }
 
-    func stop() { meters = [:]; failed = [:] }
+    private func prepare(_ id: AudioObjectID) {
+        pending.insert(id)
+        let started = round
+        Self.queue.async {
+            let result = Result { try Meter(process: id) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.round == started else { return }
+                self.pending.remove(id)
+                switch result {
+                case .success(let meter): self.meters[id] = meter
+                case .failure(let error): self.failed[id] = (error as? MeterFailure ?? MeterFailure(step: "측정", status: -1), Date())
+                }
+            }
+        }
+    }
+
+    func stop() {
+        round += 1
+        meters = [:]
+        pending = []
+        failed = [:]
+    }
 }
