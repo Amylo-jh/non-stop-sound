@@ -12,6 +12,8 @@
 
 <p align="center"><a href="https://github.com/Amylo-jh/non-stop-sound/releases/latest"><b>최신 버전 내려받기</b></a><br>macOS 14.4 이상 · Google Chrome 116 이상 · 무료 오픈 소스</p>
 
+> **베타 버전입니다.** 당분간 설치할 때 할 일이 조금 더 있고(처음 열 때 macOS가 막고, 크롬 확장 프로그램은 직접 추가합니다), 업데이트한 뒤에는 소리 권한을 다시 허용해야 할 수 있습니다.
+
 ## 빠른 설치
 
 <!-- 설치 -->
@@ -142,11 +144,11 @@ YouTube Music에서 다시 틀거나, 메뉴와 재생 화면의 **음악 다시
 </details>
 
 <details>
-<summary><b>Spotify (시험 중)</b></summary>
+<summary><b>Spotify (실험 기능)</b></summary>
 
 첫 설정이나 **재생** 화면에서 YouTube Music 대신 Spotify 맥 앱을 고를 수 있습니다. 크롬과 확장 프로그램은 없어도 되지만, 확장 프로그램이 없으면 크롬의 모든 탭을 한 앱의 소리로 다룹니다. macOS가 Spotify 제어를 허용할지 묻고, 업데이트한 뒤 다시 물을 수 있습니다.
 
-**흉내 낸 Spotify로만 시험했고 진짜 앱에서는 아직 확인하지 못했습니다.** 써 보고 잘 되는지 알려 주시면 큰 도움이 됩니다.
+**흉내 낸 Spotify로만 시험했고 진짜 앱에서는 아직 확인하지 못했습니다.** Spotify를 쓰신다면 써 보고 잘 되는지 [Issues](https://github.com/Amylo-jh/non-stop-sound/issues)로 알려 주세요. 큰 도움이 됩니다.
 
 </details>
 
@@ -206,7 +208,6 @@ YouTube Music에서 다시 틀거나, 메뉴와 재생 화면의 **음악 다시
 - 크롬의 다른 탭에는 민감도를 적용할 수 없습니다. 아주 작은 소리에도 멈출 수 있습니다.
 - 인텔 맥에서도 돌도록 만들지만 실제 인텔 맥에서는 시험하지 못했습니다.
 - 화면의 번역은 한국어 말고는 원어민이 확인하지 않았습니다.
-- Spotify는 진짜 앱에서 시험하지 못했습니다.
 
 </details>
 

@@ -12,6 +12,8 @@ Si cambias una, cambia las demás en el mismo commit. Los textos del dibujo est�
 
 <p align="center"><a href="https://github.com/Amylo-jh/non-stop-sound/releases/latest"><b>Descargar la última versión</b></a><br>macOS 14.4 o posterior · Google Chrome 116 o posterior · Gratis y de código abierto</p>
 
+> **Es una versión beta.** Por ahora la instalación lleva algún paso más (macOS bloquea la primera apertura y la extensión de Chrome se añade a mano), y puede que tengas que volver a permitir el acceso al sonido tras una actualización.
+
 ## Instalación rápida
 
 **1. Abre la app**
@@ -140,11 +142,11 @@ En estos casos no se entiende que la has pausado tú y la música sigue:
 </details>
 
 <details>
-<summary><b>Spotify (en pruebas)</b></summary>
+<summary><b>Spotify (experimental)</b></summary>
 
 En la configuración inicial o en la pantalla **Reproducción** puedes elegir la app de Spotify para Mac en lugar de YouTube Music. Así no necesitas Chrome ni la extensión, pero sin ella todas las pestañas de Chrome cuentan como una sola app. macOS pregunta si la app puede controlar Spotify y puede volver a preguntar tras una actualización.
 
-**Solo se ha probado con un Spotify simulado, no con la app real.** Si la pruebas, cuéntame qué tal funciona.
+**Solo se ha probado con un Spotify simulado, no con la app real.** Si usas Spotify, pruébala y cuéntame qué tal funciona en [Issues](https://github.com/Amylo-jh/non-stop-sound/issues).
 
 </details>
 
@@ -204,7 +206,6 @@ Registra cuándo empieza y acaba el sonido de cada app, su volumen y duración, 
 - No se puede aplicar la sensibilidad a las demás pestañas de Chrome. Hasta un sonido muy bajo puede pausar la música.
 - También se compila para Mac con Intel, pero no se ha probado en ninguno.
 - Salvo el coreano, las traducciones de la app no las ha revisado un hablante nativo.
-- Spotify no se ha probado con la app real.
 
 </details>
 

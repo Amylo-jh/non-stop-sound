@@ -12,6 +12,8 @@ When you change one, change the others in the same commit. The words in the pict
 
 <p align="center"><a href="https://github.com/Amylo-jh/non-stop-sound/releases/latest"><b>Download the latest version</b></a><br>macOS 14.4 or later · Google Chrome 116 or later · Free and open source</p>
 
+> **This is a beta.** For now, installing takes a few extra steps (macOS blocks the first opening, and you add the Chrome extension by hand), and you may need to allow the sound permission again after an update.
+
 ## Quick install
 
 **1. Open the app**
@@ -140,11 +142,11 @@ These don't count as you pausing, so the music resumes:
 </details>
 
 <details>
-<summary><b>Spotify (testing)</b></summary>
+<summary><b>Spotify (experimental)</b></summary>
 
 In the first-time setup or on the **Playback** page you can choose the Spotify Mac app instead of YouTube Music. You don’t need Chrome or the extension then, but without the extension all Chrome tabs count as one app. macOS asks whether the app may control Spotify, and may ask again after an update.
 
-**This has only been tested with a mock Spotify, not with the real app.** If you try it, please let me know how it goes.
+**This has only been tested with a mock Spotify, not with the real app.** If you use Spotify, please try it and tell me how it goes in [Issues](https://github.com/Amylo-jh/non-stop-sound/issues).
 
 </details>
 
@@ -204,7 +206,6 @@ The log records when each app's sound starts and ends, its level and length, why
 - Sensitivity can't be applied to other Chrome tabs. Even a very quiet sound can pause the music.
 - It is built to run on Intel Macs too, but hasn't been tested on one.
 - Apart from Korean, the app’s translations haven’t been checked by native speakers.
-- Spotify hasn’t been tested with the real app.
 
 </details>
 

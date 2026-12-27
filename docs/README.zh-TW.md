@@ -12,6 +12,8 @@
 
 <p align="center"><a href="https://github.com/Amylo-jh/non-stop-sound/releases/latest"><b>下載最新版本</b></a><br>macOS 14.4 以上 · Google Chrome 116 以上 · 免費開放原始碼</p>
 
+> **目前是測試版（Beta）。** 現階段安裝需要多幾個步驟（第一次打開時 macOS 會阻擋，Chrome 擴充功能要自己加入），更新後可能需要重新允許聲音權限。
+
 ## 快速安裝
 
 **1. 打開 App**
@@ -140,11 +142,11 @@ App 只確認哪個 App 開啟了麥克風，不會聆聽，所以不需要麥�
 </details>
 
 <details>
-<summary><b>Spotify（測試中）</b></summary>
+<summary><b>Spotify（實驗性功能）</b></summary>
 
 在初次設定或 **播放** 畫面，可以選擇 Spotify 的 Mac App 來代替 YouTube Music。這時不需要 Chrome 和擴充功能，但沒有擴充功能時，Chrome 的所有分頁會被當成同一個 App 的聲音。macOS 會詢問是否允許控制 Spotify，更新後可能會再問一次。
 
-**目前只用模擬的 Spotify 測試過，還沒有在真正的 App 上確認。** 如果你試用了，歡迎告訴我結果。
+**目前只用模擬的 Spotify 測試過，還沒有在真正的 App 上確認。** 如果你使用 Spotify，歡迎試用並到 [Issues](https://github.com/Amylo-jh/non-stop-sound/issues) 告訴我結果。
 
 </details>
 
@@ -204,7 +206,6 @@ App 只確認哪個 App 開啟了麥克風，不會聆聽，所以不需要麥�
 - 無法對 Chrome 的其他分頁套用靈敏度，很小的聲音也可能讓音樂暫停。
 - 雖然也為 Intel Mac 建置，但尚未在實際的 Intel Mac 上測試。
 - 除了韓文以外，App 的翻譯都尚未經過母語人士確認。
-- Spotify 尚未在真正的 App 上測試。
 
 </details>
 

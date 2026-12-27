@@ -12,6 +12,8 @@
 
 <p align="center"><a href="https://github.com/Amylo-jh/non-stop-sound/releases/latest"><b>最新版をダウンロード</b></a><br>macOS 14.4 以降 · Google Chrome 116 以降 · 無料のオープンソース</p>
 
+> **ベータ版です。** 当面はインストールの手順が少し多く(最初に開くときに macOS がブロックし、Chrome 拡張機能は手動で追加します)、アップデート後に音の権限をもう一度許可する必要がある場合があります。
+
 ## かんたんインストール
 
 **1. アプリを開く**
@@ -140,11 +142,11 @@ YouTube Music で再生するか、メニューや再生画面の **音楽を再
 </details>
 
 <details>
-<summary><b>Spotify(テスト中)</b></summary>
+<summary><b>Spotify(試験的)</b></summary>
 
 初回設定か **再生** の画面で、YouTube Music の代わりに Spotify の Mac アプリを選べます。Chrome と拡張機能は不要ですが、拡張機能がないと Chrome のすべてのタブを1つのアプリの音として扱います。Spotify の操作を許可するか macOS が尋ね、アップデート後にもう一度尋ねることがあります。
 
-**模擬の Spotify でしか試しておらず、本物のアプリではまだ確認できていません。** 試した結果を教えていただけると助かります。
+**模擬の Spotify でしか試しておらず、本物のアプリではまだ確認できていません。** Spotify をお使いの方は、試した結果を [Issues](https://github.com/Amylo-jh/non-stop-sound/issues) で教えていただけると助かります。
 
 </details>
 
@@ -204,7 +206,6 @@ YouTube Music で再生するか、メニューや再生画面の **音楽を再
 - Chrome の別のタブには感度を使えません。とても小さな音でも止まることがあります。
 - Intel Mac でも動くように作っていますが、実際の Intel Mac では試せていません。
 - 画面の翻訳は、韓国語以外はネイティブの確認を受けていません。
-- Spotify は本物のアプリで試せていません。
 
 </details>
 
