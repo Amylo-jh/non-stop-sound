@@ -1,0 +1,52 @@
+// 시험용 앱을 만든다. 저장소의 소스를 임시 폴더에 복사하고, 설치된 앱과 겹치는 이름과 위치를 바꾼 뒤 시험용 조작을 넣는다.
+// 배포하는 앱에는 이런 것을 바꾸는 통로를 두지 않으려고 소스를 고치는 방법을 쓴다. 소스가 달라져 고칠 곳을 찾지 못하면 여기서 멈춘다.
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from "node:fs";
+
+const EDITS = {
+  "Bridge.swift": [
+    ['hostName = "local.nonstopsound"', 'hostName = "local.nonstopsound.test"'],
+    ['FileManager.default.homeDirectoryForCurrentUser\n        .appendingPathComponent("Library/Application Support")', "testBase"],
+  ],
+  "Extension.swift": [
+    ['FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/NonStopSound-extension")', 'testBase.appendingPathComponent("ext")'],
+  ],
+  // 권한 창이 뜨지 않게 실제 측정은 하지 않는다. "granted" 파일로 허용된 것처럼 보일 수 있다.
+  "Meter.swift": [
+    ["        let description = CATapDescription", '        if true { throw MeterFailure(step: "시험", status: -1) }\n        let description = CATapDescription'],
+    ["static var isGranted: Bool { current == .granted }", 'static var isGranted: Bool { current == .granted || testHas("granted") }'],
+  ],
+  "Settings.swift": [
+    ["    private static var playing: NSSound?", "    static var isPlaying: Bool { playing?.isPlaying == true }\n    private static var playing: NSSound?"],
+  ],
+  "main.swift": [
+    ["let output = Audio.currentOutput()\n        watchOutput", "testHook()\n        let output = testOutput()\n        watchOutput"],
+    ["gate.apply(listener.measure(running), settings", "gate.apply(listener.measure(running) + testOther(), settings"],
+    // 개발자의 크롬을 열지 않는다.
+    ["    func openMusic() {\n", '    func openMusic() {\n        Log.shared.add("시험: 음악 열기")\n        if true { return }\n'],
+  ],
+};
+
+export function buildTestApp(root, folder) {
+  const src = `${folder}/src`;
+  mkdirSync(src, { recursive: true });
+  for (const file of readdirSync(root)) if (file.endsWith(".swift") || file === "Info.plist") cpSync(`${root}/${file}`, `${src}/${file}`);
+  for (const [file, edits] of Object.entries(EDITS)) {
+    let text = readFileSync(`${src}/${file}`, "utf8");
+    for (const [from, to] of edits) {
+      const count = text.split(from).length - 1;
+      if (count !== 1) {
+        throw new Error(`${file}에서 고칠 곳을 ${count}군데 찾았습니다(한 군데여야 함). 소스가 바뀌었으면 tests/lib/testapp.mjs의 EDITS도 맞춰 주세요.\n찾은 글: ${from}`);
+      }
+      text = text.replace(from, () => to);
+    }
+    writeFileSync(`${src}/${file}`, text);
+  }
+  cpSync(`${root}/tests/app/Test.swift`, `${src}/Test.swift`);
+  appendFileSync(`${src}/main.swift`, readFileSync(`${root}/tests/app/hooks.swift`));
+
+  const arch = process.arch === "arm64" ? "arm64" : "x86_64";
+  const files = readdirSync(src).filter((f) => f.endsWith(".swift")).map((f) => `${src}/${f}`);
+  execFileSync("swiftc", ["-Onone", "-swift-version", "5", "-suppress-warnings", "-target", `${arch}-apple-macos14.4`, ...files, "-o", `${folder}/NonStopSound`],
+    { stdio: ["ignore", "inherit", "inherit"] });
+}

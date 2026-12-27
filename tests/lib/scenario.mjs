@@ -1,0 +1,139 @@
+// 시나리오 하나를 돌린다. run.mjs가 시나리오마다 따로 띄운다: node scenario.mjs 이름 저장소 임시폴더
+import { execFileSync, spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { launchChrome, sleep } from "./chrome.mjs";
+import { servePages } from "./pages.mjs";
+
+const [name, root, temp] = process.argv.slice(2);
+const base = `${temp}/${name}`, app = `${base}/Test.app`, id = `local.nonstopsound.test.${name}`;
+let failed = 0, stopping = false, child, chrome, pages;
+
+const read = () => existsSync(`${base}/log.txt`) ? readFileSync(`${base}/log.txt`, "utf8") : "";
+const ok = (passed, label) => { console.log(`${passed ? "ok  " : "FAIL"} ${name}: ${label}`); if (!passed) failed++; };
+
+async function until(check, ms) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await check()) return true;
+  return Boolean(await check());
+}
+
+/** 확장을 시험용 주소와 앱 이름에 맞춰 복사한다. from을 주지 않으면 저장소의 확장이다. */
+function copyExtension(folder, { version, from = `${root}/extension` } = {}) {
+  mkdirSync(folder, { recursive: true });
+  const change = (text, a, b) => { if (!text.includes(a)) throw new Error(`background.js에서 찾지 못함: ${a}`); return text.replace(a, b); };
+  let code = readFileSync(`${from}/background.js`, "utf8");
+  code = change(code, '"local.nonstopsound"', '"local.nonstopsound.test"');
+  code = change(code, '"https://music.youtube.com/*"', '"http://localhost/*"');
+  writeFileSync(`${folder}/background.js`, code);
+  const manifest = JSON.parse(readFileSync(`${from}/manifest.json`, "utf8"));
+  manifest.host_permissions = ["http://localhost/*"];
+  if (version) manifest.version = version;
+  if (manifest.icons) cpSync(`${from}/icons`, `${folder}/icons`, { recursive: true });
+  writeFileSync(`${folder}/manifest.json`, JSON.stringify(manifest));
+}
+
+const defaults = (...args) => execFileSync("defaults", args, { stdio: "ignore" });
+
+async function start() {
+  // 유닉스 소켓 경로는 103바이트를 넘을 수 없다.
+  const socket = `${base}/NonStopSound/bridge.sock`;
+  if (Buffer.byteLength(socket) > 103) throw new Error(`임시 폴더 경로가 너무 깁니다. TMPDIR을 짧은 곳으로 정해 주세요: ${socket}`);
+  mkdirSync(`${base}/Google/Chrome`, { recursive: true });
+  mkdirSync(`${app}/Contents/MacOS`, { recursive: true });
+  cpSync(`${temp}/NonStopSound`, `${app}/Contents/MacOS/NonStopSound`);
+  cpSync(`${root}/Info.plist`, `${app}/Contents/Info.plist`);
+  execFileSync("plutil", ["-replace", "CFBundleIdentifier", "-string", id, `${app}/Contents/Info.plist`]);
+  execFileSync("codesign", ["--force", "--sign", "-", app], { stdio: "ignore" });
+  copyExtension(`${base}/ext`);
+  for (const key of ["setupDone", "allDevices"]) defaults("write", id, key, "-bool", "true");
+  defaults("write", id, "apps", "-dict", "com.google.Chrome", "Google Chrome", "com.apple.finder", "Finder", "com.example.closed", "꺼진 앱", "other", "다른 앱");
+  defaults("write", id, "sensitivities", "-dict", "com.example.closed", "-float", "-35");
+  child = spawn(`${app}/Contents/MacOS/NonStopSound`, ["--log-to", `${base}/log.txt`], { stdio: "ignore" });
+  await sleep(800);
+  pages = await servePages();
+  chrome = await launchChrome(`${base}/Google/Chrome`);
+}
+
+async function stop(code) {
+  if (stopping) return;
+  stopping = true;
+  await chrome?.close().catch(() => {});
+  if (child && child.exitCode === null && child.signalCode === null) {
+    const gone = new Promise((resolve) => child.once("exit", resolve));
+    child.kill();
+    await Promise.race([gone, sleep(3000)]);
+    child.kill("SIGKILL");
+  }
+  pages?.close();
+  try { defaults("delete", id); } catch {}
+  await sleep(300);
+  rmSync(`${homedir()}/Library/Preferences/${id}.plist`, { force: true });
+  if (failed && code !== 130) console.log(`--- ${name} 앱 로그\n${read()}`);
+  process.exit(code ?? (failed ? 1 : 0));
+}
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => stop(130));
+
+async function openMusic() {
+  const tab = await chrome.open(`http://localhost:${pages.port}/`);
+  await until(() => tab.eval('typeof look === "function"').catch(() => false), 6000);
+  const look = () => tab.eval("look()");
+  const run = (code) => tab.eval(`${code}; 1`, true);
+  return {
+    look, run,
+    playing: async () => !(await look()).paused,
+    paused: async () => (await look()).paused,
+    plays: async (song) => { const now = await look(); return now.song === song && !now.paused; },
+    press: () => run("press()"),
+    /** 마지막 곡을 틀고 끝 가까이로 옮긴다. */
+    finishList: async () => { await run("load(songs.length - 1, true)"); await sleep(1800); await run("nearEnd()"); },
+  };
+}
+
+const t = {
+  base, root, ok, until, sleep, copyExtension,
+  log: read,
+  count: (text) => read().split(text).length - 1,
+  /** 앱에 시험 신호를 보낸다. tests/app/hooks.swift가 읽는다. */
+  signal: (file, text = "") => writeFileSync(`${base}/${file}`, text),
+  clear: (file) => rmSync(`${base}/${file}`, { force: true }),
+  load: (folder = `${base}/ext`) => chrome.loadExtension(folder),
+  openMusic,
+  /** 확장을 넣고 음악 탭을 연 뒤, 앱이 음악을 틀 때까지 기다린다. */
+  playing: async () => {
+    await t.load();
+    const music = await openMusic();
+    if (!await until(music.playing, 12000)) throw new Error("앱이 음악을 틀지 않았습니다");
+    await sleep(1300);
+    return music;
+  },
+  /** 소리 내는 다른 탭. */
+  openOther: async () => {
+    const tab = await chrome.open(`http://127.0.0.1:${pages.port}/`);
+    await sleep(300);
+    await tab.eval('document.querySelector("audio").play().then(() => 1)', true);
+    return tab;
+  },
+  held: () => { const log = read(); return log.lastIndexOf("음악을 멈춰 둠") > log.lastIndexOf("멈춰 두기 끝"); },
+  staysPaused: async (music, ms) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await music.playing()) return false;
+    return true;
+  },
+  /** 확장과 앱을 잇는 프로세스를 끝내 연결을 끊는다. */
+  cutConnection: () => execFileSync("pkill", ["-f", `${app}/.*chrome-extension`]),
+  /** 창을 그림으로 저장소의 build/screens에 남긴다. */
+  shot: async (file, from = "window") => {
+    t.signal(from === "window" ? "shot" : from);
+    const got = await until(() => existsSync(`${base}/${from}.png`), 4000);
+    mkdirSync(`${root}/build/screens`, { recursive: true });
+    if (got) { cpSync(`${base}/${from}.png`, `${root}/build/screens/${file}.png`); rmSync(`${base}/${from}.png`); }
+    return got;
+  },
+};
+
+try {
+  await start();
+  await (await import(`../scenarios/${name}.mjs`)).default(t);
+} catch (error) {
+  if (!stopping) ok(false, String(error.stack));
+}
+await stop();
