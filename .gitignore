@@ -1,6 +1,25 @@
+# macOS
 .DS_Store
+
+# 빌드와 시험 결과
+build/
 *.app/
 *.o
 *.swiftmodule
 *.dSYM/
-build/
+
+# 인증서와 키. 절대 올리지 않는다.
+*.p12
+*.cer
+*.key
+*.pem
+*.mobileprovision
+.env
+
+# 편집기
+.vscode/
+.idea/
+.swiftpm/
+xcuserdata/
+*.swp
+*~

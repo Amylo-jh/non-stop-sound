@@ -1,18 +1,21 @@
 #!/bin/bash
-# 사용법: ./build.sh  ->  ~/Applications/Non-Stop Sound.app
+# 사용법: ./build.sh          ~/Applications에 설치
+#         ./build.sh --check  설치하지 않고 빌드와 자체 테스트만
 set -euo pipefail
 cd "$(dirname "$0")"
+case "${1:-}" in ""|--check) ;; *) echo "모르는 옵션: $1" >&2; exit 2 ;; esac
 # 크롬은 manifest.json에 적힌 아이콘이 하나라도 없으면 확장을 거부한다. 설치하기 전에 확인한다.
 for icon in $(grep -o '"icons/[^"]*"' extension/manifest.json | tr -d '"' | sort -u); do
-  [ -f "extension/$icon" ] || { echo "확장 아이콘이 없습니다: extension/$icon (README의 '크롬 확장 프로그램 아이콘' 참고)" >&2; exit 1; }
+  [ -f "extension/$icon" ] || { echo "확장 아이콘이 없습니다: extension/$icon (CONTRIBUTING.md의 '앱 아이콘 더하기' 참고)" >&2; exit 1; }
 done
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 app="$work/Non-Stop Sound.app"
-mkdir -p "$app/Contents/MacOS" "$HOME/Applications"
+mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/Info.plist"
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.4" \
   main.swift Audio.swift Meter.swift Switcher.swift Bridge.swift Settings.swift Log.swift Power.swift Windows.swift Menus.swift SoundLog.swift Model.swift Pages.swift Icons.swift Hold.swift Extension.swift Sensitivity.swift Preview.swift SoundsPage.swift Notice.swift -o "$app/Contents/MacOS/NonStopSound"
 "$app/Contents/MacOS/NonStopSound" --self-test
+if [ "${1:-}" = "--check" ]; then echo "빌드와 자체 테스트 통과. 설치하지 않았습니다."; exit 0; fi
 # icons 폴더의 그림을 넣고, 목록에서 처음 나오는 그림을 Finder에 보일 기본 아이콘으로 만든다.
 resources="$app/Contents/Resources"
 mkdir -p "$resources/icons"
@@ -34,6 +37,7 @@ identity="$(security find-identity -p codesigning | awk '/"Non-Stop Sound Signin
 codesign --force --sign "${identity:--}" "$app"
 codesign --verify --strict "$app"
 echo "서명: $([ -n "$identity" ] && echo "Non-Stop Sound Signing" || echo "임시 서명 (권한을 다시 허용해야 할 수 있음)")"
+mkdir -p "$HOME/Applications"
 rm -rf "$HOME/Applications/Non-Stop Sound.app"
 mv "$app" "$HOME/Applications/"
 rm -rf "$HOME/Applications/NonStopSound-extension"
