@@ -8,7 +8,7 @@ struct Switcher {
 
     private(set) var musicShouldPlay = false
     private var heard: [String: (since: Date, last: Date)] = [:]
-    private var blockers = Set<String>()      // 지금 음악을 멈추게 한 앱들
+    private(set) var blockers = Set<String>()      // 지금 음악을 멈추게 한 앱들
     private var quietSince: Date?
 
     /// 영상 속 잠깐의 정적에는 음악을 틀지 않는다. 크롬은 소리가 그친 뒤 2초쯤 지나야 알려 주므로 덜 기다린다.

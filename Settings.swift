@@ -17,7 +17,8 @@ final class Settings: ObservableObject {
 
     private let defaults = UserDefaults.standard
 
-    @Published var enabled: Bool { didSet { defaults.set(enabled, forKey: "enabled") } }
+    @Published private(set) var enabled: Bool { didSet { defaults.set(enabled, forKey: "enabled") } }
+    @Published private(set) var pausedUntil: Date? { didSet { defaults.set(pausedUntil, forKey: "pausedUntil") } }
     @Published var setupDone: Bool { didSet { defaults.set(setupDone, forKey: "setupDone") } }
     @Published var allDevices: Bool { didSet { defaults.set(allDevices, forKey: "allDevices") } }
     @Published var devices: [String: String] { didSet { defaults.set(devices, forKey: "devices") } }   // uid -> 이름
@@ -35,6 +36,7 @@ final class Settings: ObservableObject {
 
     init() {
         enabled = defaults.object(forKey: "enabled") as? Bool ?? true
+        pausedUntil = defaults.object(forKey: "pausedUntil") as? Date
         setupDone = defaults.bool(forKey: "setupDone")
         allDevices = defaults.bool(forKey: "allDevices")
         devices = defaults.dictionary(forKey: "devices") as? [String: String] ?? [:]
@@ -57,6 +59,36 @@ final class Settings: ObservableObject {
 
     /// 원격 데스크톱은 짧은 경고음이 잦아 기본값을 길게 둔다.
     func delay(_ id: String) -> Double { rules[id] ?? (id == "com.microsoft.rdc.macos" ? 3 : 1) }
+
+    /// 지금 자동 전환 상태. 정한 시각이 지났으면 잠시 끄기를 끝낸다.
+    func power(at now: Date) -> Power {
+        let power = Power(enabled: enabled, pausedUntil: pausedUntil, now: now)
+        if pausedUntil != nil, power.isOn {
+            pausedUntil = nil
+            Log.shared.add("잠시 끄기 끝")
+        }
+        return power
+    }
+
+    func pause(minutes: Double) {
+        guard enabled else { return }
+        let end = Date().addingTimeInterval(minutes * 60)
+        pausedUntil = end
+        Log.shared.add("잠시 끄기 시작 (\(Power.clock(end))까지)")
+    }
+
+    /// 직접 켜거나 끄면 잠시 끄기도 끝난다.
+    func setEnabled(_ on: Bool) {
+        if pausedUntil != nil {
+            pausedUntil = nil
+            Log.shared.add("잠시 끄기를 직접 끝냄")
+        }
+        enabled = on
+    }
+
+    func isChosen(_ uid: String) -> Bool { allDevices || devices[uid] != nil }
+    func choose(_ row: DeviceRow, _ on: Bool) { devices[row.id] = on ? row.name : nil }
+    func playTone(_ row: DeviceRow) { failedTone = TestTone.play(on: row.id) ? nil : row.id }
 
     /// 앱의 규칙을 바꾸고 기록한다.
     func setRule(_ id: String, _ seconds: Double) {
@@ -151,8 +183,12 @@ struct SettingsView: View {
     @ObservedObject var log = Log.shared
     let done: () -> Void
 
-    private let extensionFolder = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Applications/NonStopSound-extension")
+    static let chromeSteps = "1. 크롬 주소창에 chrome://extensions 를 입력하고 오른쪽 위 개발자 모드를 켭니다.\n2. 아래 버튼으로 연 폴더를 그 페이지로 끌어다 놓습니다.\n3. 30초쯤 안에 '연결됨'으로 바뀝니다."
+
+    static func revealExtension() {
+        NSWorkspace.shared.activateFileViewerSelecting([FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications/NonStopSound-extension")])
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -169,11 +205,9 @@ struct SettingsView: View {
                 Section("크롬 연결") {
                     status(settings.chromeConnected, on: "연결됨", off: "연결 안 됨")
                     if !settings.chromeConnected {
-                        Text("1. 크롬 주소창에 chrome://extensions 를 입력하고 오른쪽 위 개발자 모드를 켭니다.\n2. 아래 버튼으로 연 폴더를 그 페이지로 끌어다 놓습니다.\n3. 30초쯤 안에 '연결됨'으로 바뀝니다.")
+                        Text(Self.chromeSteps)
                             .font(.callout).foregroundStyle(.secondary)
-                        Button("확장 프로그램 폴더 보기") {
-                            NSWorkspace.shared.activateFileViewerSelecting([extensionFolder])
-                        }
+                        Button("확장 프로그램 폴더 보기", action: Self.revealExtension)
                     }
                 }
 
@@ -201,9 +235,11 @@ struct SettingsView: View {
                     Toggle("로그를 파일로 저장", isOn: $settings.logToFile)
                     if settings.logToFile {
                         LabeledContent("폴더") {
-                            Text((settings.logFolder as NSString).abbreviatingWithTildeInPath)
-                                .lineLimit(1).truncationMode(.middle)
-                            Button("바꾸기…", action: chooseLogFolder)
+                            HStack {
+                                Text((settings.logFolder as NSString).abbreviatingWithTildeInPath)
+                                    .lineLimit(1).truncationMode(.middle)
+                                Button("바꾸기…", action: chooseLogFolder).fixedSize()
+                            }
                         }
                         Picker("최대 용량", selection: $settings.logLimit) {
                             ForEach([1, 5, 20], id: \.self) { Text("\($0) MB").tag($0) }
@@ -243,8 +279,8 @@ struct SettingsView: View {
 
     private func device(_ row: DeviceRow) -> some View {
         HStack {
-            Toggle(isOn: Binding(get: { settings.allDevices || settings.devices[row.id] != nil },
-                                 set: { settings.devices[row.id] = $0 ? row.name : nil })) {
+            Toggle(isOn: Binding(get: { settings.isChosen(row.id) },
+                                 set: { settings.choose(row, $0) })) {
                 Label {
                     VStack(alignment: .leading) {
                         Text(row.label)
@@ -259,7 +295,7 @@ struct SettingsView: View {
             .disabled(settings.allDevices)
             Spacer()
             if settings.failedTone == row.id { Text("재생 실패").font(.caption).foregroundStyle(.red) }
-            Button("테스트음") { settings.failedTone = TestTone.play(on: row.id) ? nil : row.id }
+            Button("테스트음") { settings.playTone(row) }
                 .disabled(!row.connected)
         }
     }

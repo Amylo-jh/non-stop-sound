@@ -4,7 +4,7 @@ import SwiftUI
 
 if Bridge.isRelay { Bridge.relay() }
 if CommandLine.arguments.contains("--self-test") {
-    let passed = [Switcher.selfTest(), Log.selfTest()]
+    let passed = [Switcher.selfTest(), Log.selfTest(), Power.selfTest(), StatusFacts.selfTest()]
     exit(passed.contains(false) ? 1 : 0)
 }
 if CommandLine.arguments.contains("--list") {
@@ -13,15 +13,27 @@ if CommandLine.arguments.contains("--list") {
     exit(0)
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private static let musicAppID = "com.google.Chrome.app.cinhimbnkkaeohfgghhklpknlkffjgod"
 
-    private let settings = Settings()
+    let settings = Settings()
     private let bridge = Bridge()
     private let listener = Listener()
     private var switcher = Switcher()
 
     private var window: NSWindow!
+    private(set) lazy var guideWindow = TextWindow(title: "사용법", size: NSSize(width: 520, height: 460), font: .systemFont(ofSize: 13))
+    private(set) lazy var logWindow = TextWindow(title: "로그", size: NSSize(width: 640, height: 420),
+                                                 font: .monospacedSystemFont(ofSize: 11, weight: .regular),
+                                                 button: "내보내기…") { [weak self] in self?.exportLog() }
+    private let statusModel = StatusModel()
+    private(set) lazy var statusWindow: NSWindow = {
+        let w = NSWindow(contentViewController: NSHostingController(rootView: StatusView(model: statusModel)))
+        w.title = "연결 및 권한 상태"
+        w.styleMask = [.titled, .closable, .miniaturizable]
+        w.isReleasedWhenClosed = false
+        return w
+    }()
     private var item: NSStatusItem!
     private var timer: Timer?
     private var activity: NSObjectProtocol?
@@ -30,7 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var pauseUntil = Date.distantPast
     private var openedMusic = false
     private var refreshedAt = Date.distantPast
-    private var stateText = ""
+    private(set) var stateText = ""
+    /// 지금 소리가 나는 앱들. 소리를 확인하지 않는 동안에는 nil이다.
+    private(set) var sounding: [SoundingApp]?
     private var lastLog = ""
     private var noted: [String: String] = [:]
 
@@ -40,13 +54,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.window.close()
         }))
         window.title = "Non-Stop Sound"
-        window.styleMask = [.titled, .closable]
+        window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
+        window.delegate = self
+        NSWindow.allowsAutomaticWindowTabbing = false
+        NSApp.mainMenu = makeMainMenu()
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        let menu = NSMenu()
-        menu.delegate = self
-        item.menu = menu
+        item.menu = LiveMenu { [weak self] in self?.statusItems() ?? [] }
+        Log.shared.onAdd = { [weak self] in self?.logWindow.append($0, dropping: $1) }
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "소리 감지")
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         Log.shared.add("앱 시작 \(version)")
@@ -73,12 +89,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             note("chrome", "크롬 확장 프로그램 " + (settings.chromeConnected ? "연결됨" : "연결 안 됨"))
             note("meter", "소리 측정 권한 " + (settings.meterGranted ? "허용됨" : "허용되지 않음"))
             note("output", "출력 기기: " + (Audio.currentOutput()?.name ?? "없음"))
+            if statusWindow.isVisible { refreshStatus() }
         }
         guard settings.setupDone else { return idle("설정을 마쳐 주세요") }
-        guard settings.enabled else { return idle("자동 전환 꺼짐") }
+        switch settings.power(at: Date()) {
+        case .on: break
+        case .off: return idle("자동 전환 꺼짐")
+        case .paused(let end): return idle("\(Power.clock(end))까지 자동 전환 꺼짐")
+        }
         guard settings.allows(Audio.currentOutput()) else { return idle("지정한 기기를 기다리는 중") }
         guard let music = bridge.music else {
             wasActive = false
+            sounding = nil
             listener.stop()
             bridge.send("none")
             return setState("크롬 확장 프로그램 연결을 기다리는 중", icon: "exclamationmark.triangle")
@@ -92,11 +114,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let running = Audio.runningSources().filter { !Self.isChrome($0.value.id) }
         for s in running.values where settings.apps[s.id] != s.name { settings.apps[s.id] = s.name }
         var names: [String: String] = [:]
-        for s in listener.audible(running.filter { settings.delay($0.value.id) >= 0 }) { names[s.id] = s.name }
-        if music.others && settings.delay(Switcher.chrome) >= 0 { names[Switcher.chrome] = "Google Chrome" }
+        for s in listener.audible(running) { names[s.id] = s.name }
+        if music.others { names[Switcher.chrome] = "Google Chrome" }
+        let heard = names
+        names = names.filter { settings.delay($0.key) >= 0 }      // 무시하는 앱은 메뉴에만 보인다
 
         let audible = Dictionary(uniqueKeysWithValues: names.keys.map { ($0, settings.delay($0)) })
-        guard switcher.update(audible: audible, now: Date()) else {
+        let play = switcher.update(audible: audible, now: Date())
+        sounding = heard.map { SoundingApp(id: $0.key, name: $0.value, blocking: !play && names[$0.key] != nil && switcher.blockers.contains($0.key)) }
+            .sorted { $0.name < $1.name }
+        guard play else {
             bridge.send("pause")
             let list = names.values.sorted().joined(separator: ", ")
             return setState(list.isEmpty ? "곧 음악을 이어서 재생합니다" : "\(list) 소리 재생 중", icon: "speaker.wave.2")
@@ -118,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func idle(_ text: String) {
         if wasActive { pauseUntil = Date().addingTimeInterval(2) }
         wasActive = false
+        sounding = nil
         listener.stop()
         bridge.send(Date() < pauseUntil ? "pause" : "none")
         setState(text, icon: "moon.zzz")
@@ -146,43 +174,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Log.shared.add(line)
     }
 
-    // MARK: 메뉴
+    // MARK: 창
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        let state = NSMenuItem(title: stateText, action: nil, keyEquivalent: "")
-        state.isEnabled = false
-        menu.addItem(state)
-        if settings.setupDone && !settings.meterGranted {
-            add(menu, "⚠️ 정확한 감지를 위해 소리 측정 허용하기…", #selector(openPrivacy))
-        }
-        menu.addItem(.separator())
-        add(menu, "자동 전환", #selector(toggleEnabled), on: settings.enabled)
-        add(menu, "YouTube Music 열기", #selector(openMusic))
-        add(menu, "설정…", #selector(openSettings))
-        add(menu, "로그인할 때 자동 실행", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-    }
-
-    private func add(_ menu: NSMenu, _ title: String, _ action: Selector, on: Bool = false) {
-        let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        entry.target = self
-        entry.state = on ? .on : .off
-        menu.addItem(entry)
-    }
-
-    @objc private func toggleEnabled() { settings.enabled.toggle() }
-
-    @objc private func openSettings() {
+    /// 설정 창이 열려 있는 동안에만 화면 위쪽에 앱 메뉴를 보인다.
+    func openSettings() {
         settings.refresh(chromeConnected: bridge.music != nil)
-        NSApp.activate(ignoringOtherApps: true)
-        if !window.isVisible { window.center() }
-        window.makeKeyAndOrderFront(nil)
+        NSApp.setActivationPolicy(.regular)
+        // 정책이 바뀐 다음 차례에 활성화해야 위쪽 메뉴가 비어 보이지 않는다.
+        DispatchQueue.main.async { [self] in
+            NSApp.activate(ignoringOtherApps: true)
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            else if !window.isVisible { window.center() }
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
+        DispatchQueue.main.async { [self] in
+            if !window.isVisible && !window.isMiniaturized { NSApp.setActivationPolicy(.accessory) }
+        }
+    }
+
+    func refreshStatus() {
+        let output = Audio.currentOutput(), music = bridge.music
+        let lines = StatusFacts(connected: music != nil, open: music?.open ?? false, hasSong: music?.hasSong ?? false,
+                                blocked: music?.blocked ?? false, granted: MeterPermission.granted, output: output?.name,
+                                chosen: settings.allows(output), setupDone: settings.setupDone,
+                                power: settings.power(at: Date())).lines
+        if lines != statusModel.lines { statusModel.lines = lines }
     }
 
     /// 크롬에 설치된 YouTube Music 앱을 열고, 없으면 크롬 탭으로 연다.
-    @objc private func openMusic() {
+    func openMusic() {
         let workspace = NSWorkspace.shared
         if let app = workspace.urlForApplication(withBundleIdentifier: Self.musicAppID) {
             workspace.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
@@ -192,11 +216,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func openPrivacy() {
+    func openPrivacy() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
     }
 
-    @objc private func toggleLogin() {
+    func toggleLogin() {
         do {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
             else { try SMAppService.mainApp.register() }
