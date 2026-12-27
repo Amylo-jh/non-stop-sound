@@ -1,0 +1,11 @@
+{
+  "start": "노래를 들으며 웹서핑을 하다가\n고양이 영상이 보여서 재생을 눌렀어요",
+  "before": "지금까지는",
+  "after": "Non-Stop Sound와 함께",
+  "beforeVideo": "노랫소리에 영상이 묻혀서\n음악을 직접 멈추고",
+  "afterVideo": "음악이 알아서 멈추고\n고양이 소리만 들려요",
+  "beforeEnd": "영상이 끝나면 조용…\n음악도 직접 다시 틀어야 해요",
+  "afterEnd": "영상이 끝나면\n음악이 알아서 이어져요",
+  "beforeResult": "영상을 볼 때마다 또 반복",
+  "afterResult": "음악은 신경 쓸 일이 없어요"
+}

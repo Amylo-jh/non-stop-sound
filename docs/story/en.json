@@ -1,0 +1,11 @@
+{
+  "start": "You're browsing with music on.\nA cat video shows up, so you hit play.",
+  "before": "Until now",
+  "after": "With Non-Stop Sound",
+  "beforeVideo": "The music drowns it out,\nso you pause the music yourself",
+  "afterVideo": "The music pauses itself.\nAll you hear is the cat",
+  "beforeEnd": "The video ends. Silence…\nYou have to press play again",
+  "afterEnd": "The video ends and\nthe music picks up by itself",
+  "beforeResult": "Repeat for every single video",
+  "afterResult": "Never think about the music"
+}

@@ -1,0 +1,11 @@
+{
+  "start": "Navegas con música puesta, aparece\nun vídeo de gatos y le das a reproducir",
+  "before": "Hasta ahora",
+  "after": "Con Non-Stop Sound",
+  "beforeVideo": "La música tapa el vídeo\ny tienes que pausarla tú",
+  "afterVideo": "La música se pausa sola\ny solo oyes al gato",
+  "beforeEnd": "Acaba el vídeo y… silencio.\nTe toca volver a poner la música",
+  "afterEnd": "Acaba el vídeo y\nla música sigue sola",
+  "beforeResult": "Y otra vez con cada vídeo",
+  "afterResult": "Olvídate de la música"
+}

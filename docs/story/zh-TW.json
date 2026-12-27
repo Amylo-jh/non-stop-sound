@@ -1,0 +1,11 @@
+{
+  "start": "一邊聽音樂一邊逛網頁，\n看到貓咪影片就按了播放",
+  "before": "以前",
+  "after": "有了 Non-Stop Sound",
+  "beforeVideo": "影片聲被音樂蓋過，\n只好自己暫停音樂",
+  "afterVideo": "音樂自動暫停，\n只聽得到貓咪的聲音",
+  "beforeEnd": "影片播完，一片安靜…\n還得自己重新播放音樂",
+  "afterEnd": "影片播完，\n音樂自動接著播放",
+  "beforeResult": "每看一部影片就重來一次",
+  "afterResult": "完全不用管音樂"
+}
