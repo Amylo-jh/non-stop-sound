@@ -4,7 +4,7 @@ export default async (t) => {
   await t.load(`${t.base}/old`);
   const music = await t.openMusic();
   t.ok(await t.until(music.playing, 12000), "예전 확장도 음악을 튼다");
-  t.ok(t.log().includes("1.5 이하 (크롬에서 새로고침 필요)"), "예전 확장을 알아본다");
+  t.ok(t.log().includes("≤ 1.5 (크롬에서 새로고침 필요)"), "예전 확장을 알아본다");
   await t.sleep(1300);
   await music.press();
   t.ok(await t.until(music.playing, 4000) && !t.held(), "예전처럼 바로 다시 튼다");

@@ -15,8 +15,8 @@ export default async (t) => {
   t.signal("by-hand");
   t.signal("page-status");
   await t.sleep(800);
-  t.signal("click", "다시 켜기|0.5");
-  t.ok(await t.until(() => starts() === 1, 12000) && t.log().includes("앱 다시 켜기"), "다시 켜기를 누르면 앱이 끝나고 새로 켜진다");
+  t.signal("restart");
+  t.ok(await t.until(() => starts() === 1, 12000) && t.log().includes("앱 다시 켜기"), "앱이 끝나고 새로 켜진다");
   t.ok(await t.until(() => ui().includes("창 true, 화면 status"), 4000), "직접 켰는데 권한이 없으면 연결 및 권한 화면을 연다");
 
   t.signal("close-window");

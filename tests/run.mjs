@@ -4,7 +4,7 @@
 //   node tests/run.mjs owner queue   고른 것만
 //   node tests/run.mjs --list        이름 보기
 // 환경 변수: CHROME(크롬 실행 파일), JOBS(동시에 띄울 크롬 수, 기본값 4)
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname } from "node:path";
@@ -40,6 +40,9 @@ try {
   console.error(`시험용 앱을 만들지 못했습니다.\n${error.message}`);
   process.exit(1);
 }
+
+// 번역 확인은 앱을 띄우지 않으므로 먼저 한다.
+try { execFileSync(process.execPath, [`${here}/translations.mjs`], { stdio: "inherit" }); } catch { process.exit(1); }
 
 const queue = names.length ? [...new Set(names)] : all;
 const passed = [], failed = [];

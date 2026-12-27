@@ -1,0 +1,17 @@
+# 번역 파일을 확인한다. 읽기 권한만 쓰고 비밀 값은 쓰지 않는다.
+name: 번역 확인 / Check translations
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/translations.py

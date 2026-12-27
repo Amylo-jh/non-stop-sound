@@ -14,6 +14,27 @@ func testOther() -> [Reading] {
     return [Reading(id: "other", name: "다른 앱", measure: .peak(text.flatMap(Float.init) ?? 0.5))]
 }
 
+/// "mic" 파일에 적힌 앱들이 마이크를 쓰는 것으로 친다. 한 줄에 하나씩 "앱 ID|이름".
+func testMicrophone() -> [SoundSource] {
+    let text = (try? String(contentsOf: testBase.appendingPathComponent("mic"), encoding: .utf8)) ?? ""
+    return text.split(separator: "\n").map { line in
+        let parts = line.components(separatedBy: "|")
+        return SoundSource(id: parts[0], name: parts.last!)
+    }
+}
+
+/// "spotify" 파일이 가짜 Spotify의 상태다. 틀고 멈추라는 지시를 받으면 파일을 바꾸고 기록한다.
+func testSpotify(_ what: String) -> SpotifyReply {
+    let file = testBase.appendingPathComponent("spotify"), log = testBase.appendingPathComponent("spotify.log")
+    guard let data = try? Data(contentsOf: file), var reply = try? JSONDecoder().decode(SpotifyReply.self, from: data) else { return SpotifyReply(error: -600) }
+    guard what != "poll" else { return reply }
+    let old = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+    try? (old + what + "\n").write(to: log, atomically: true, encoding: .utf8)
+    reply.state = what == "play" ? "playing" : "paused"
+    try? JSONEncoder().encode(reply).write(to: file, options: .atomic)
+    return reply
+}
+
 /// JSON 파일에서 값 하나를 읽는다. 없으면 빈 글이다.
 func testValue(_ file: String, _ key: String) -> String {
     let data = try? Data(contentsOf: testBase.appendingPathComponent(file))
@@ -57,6 +78,12 @@ func testSave(_ data: Data?, _ name: String) {
 }
 
 /// 창에서 이름이 맞는 것을 찾아 정한 가로 위치를 진짜 클릭처럼 누른다.
+func testButton(_ view: NSView?, _ label: String) -> NSButton? {
+    if let button = view as? NSButton, button.title == label { return button }
+    for child in view?.subviews ?? [] { if let found = testButton(child, label) { return found } }
+    return nil
+}
+
 func testClick(_ windows: [NSWindow], _ label: String, _ at: Double) {
     // SwiftUI는 손쉬운 사용 도구가 붙었을 때에만 요소를 만든다.
     NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
@@ -76,6 +103,11 @@ func testClick(_ windows: [NSWindow], _ label: String, _ at: Double) {
     var hit: (window: NSWindow, frame: NSRect)?
     for window in windows where hit == nil { hit = find(window, 0).map { (window, $0) } }
     guard let (window, frame) = hit else { return Log.shared.add("시험 클릭: 찾지 못함 \(label) / \(seen.joined(separator: " "))") }
+    // 뒤에 있는 앱의 물어보는 창은 첫 클릭을 앞으로 오는 데 써 버린다.
+    if window === NSApp.modalWindow, let button = testButton(window.contentView, label) {
+        Log.shared.add("시험 클릭: \(label)")
+        return button.performClick(nil)
+    }
     let point = window.convertPoint(fromScreen: NSPoint(x: frame.minX + frame.width * at, y: frame.midY))
     Log.shared.add("시험 클릭: \(label) 너비 \(Int(frame.width))")
     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {

@@ -25,10 +25,12 @@ function copyExtension(folder, { version, from = `${root}/extension` } = {}) {
   let code = readFileSync(`${from}/background.js`, "utf8");
   code = change(code, '"local.nonstopsound"', '"local.nonstopsound.test"');
   code = change(code, '"https://music.youtube.com/*"', '"http://localhost/*"');
+  if (code.includes("const CALLS")) code = change(code, '"https://meet.google.com/*"', '"http://call.localhost/*"');
   writeFileSync(`${folder}/background.js`, code);
   const manifest = JSON.parse(readFileSync(`${from}/manifest.json`, "utf8"));
-  manifest.host_permissions = ["http://localhost/*"];
+  manifest.host_permissions = manifest.host_permissions.length > 1 ? ["http://localhost/*", "http://call.localhost/*"] : ["http://localhost/*"];
   if (version) manifest.version = version;
+  if (manifest.default_locale) cpSync(`${from}/_locales`, `${folder}/_locales`, { recursive: true });
   if (manifest.icons) cpSync(`${from}/icons`, `${folder}/icons`, { recursive: true });
   writeFileSync(`${folder}/manifest.json`, JSON.stringify(manifest));
 }
@@ -52,23 +54,24 @@ function makeUpdate(version, change = () => {}) {
 
 const defaults = (...args) => execFileSync("defaults", args, { stdio: "ignore" });
 
-async function start() {
+async function start({ fresh = false } = {}) {
   // 유닉스 소켓 경로는 103바이트를 넘을 수 없다.
   const socket = `${base}/NonStopSound/bridge.sock`;
   if (Buffer.byteLength(socket) > 103) throw new Error(`임시 폴더 경로가 너무 깁니다. TMPDIR을 짧은 곳으로 정해 주세요: ${socket}`);
   mkdirSync(`${base}/Google/Chrome`, { recursive: true });
+  cpSync(`${temp}/Contents`, `${app}/Contents`, { recursive: true });
   mkdirSync(`${app}/Contents/MacOS`, { recursive: true });
   cpSync(`${temp}/NonStopSound`, `${app}/Contents/MacOS/NonStopSound`);
   cpSync(`${root}/icons`, `${app}/Contents/Resources/icons`, { recursive: true });
-  cpSync(`${root}/app/Info.plist`, `${app}/Contents/Info.plist`);
   execFileSync("plutil", ["-replace", "CFBundleIdentifier", "-string", id, `${app}/Contents/Info.plist`]);
   // 이 맥의 가짜 GitHub에 http로 물을 수 있게 한다. 배포하는 앱에는 없다.
   execFileSync("plutil", ["-insert", "NSAppTransportSecurity", "-json", '{"NSAllowsLocalNetworking":true}', `${app}/Contents/Info.plist`]);
   execFileSync("codesign", ["--force", "--sign", "-", app], { stdio: "ignore" });
   copyExtension(`${base}/ext`);
-  for (const key of ["setupDone", "allDevices"]) defaults("write", id, key, "-bool", "true");
+  if (!fresh) for (const key of ["setupDone", "allDevices"]) defaults("write", id, key, "-bool", "true");
   defaults("write", id, "apps", "-dict", "com.google.Chrome", "Google Chrome", "com.apple.finder", "Finder", "com.example.closed", "꺼진 앱", "other", "다른 앱");
   defaults("write", id, "sensitivities", "-dict", "com.example.closed", "-float", "-35");
+  defaults("write", id, "language", "ko");                        // 확인하는 글이 한국어다
   defaults("write", id, "updateMode", "never");                   // 업데이트를 시험하는 시나리오만 켠다
   defaults("write", id, "AppleKeyboardUIMode", "-int", "2");      // Tab으로 버튼까지 옮겨 간다
   child = spawn(`${app}/Contents/MacOS/NonStopSound`, ["--log-to", `${base}/log.txt`], { stdio: "ignore" });
@@ -93,7 +96,7 @@ async function stop(code) {
   try { defaults("delete", id); } catch {}
   await sleep(300);
   rmSync(`${homedir()}/Library/Preferences/${id}.plist`, { force: true });
-  if (failed && code !== 130) console.log(`--- ${name} 앱 로그\n${read()}`);
+  if (failed && code !== 130) console.log(`--- ${name} 앱 로그\n${read()}--- 다시 켠 뒤\n${t.secondLog()}`);
   process.exit(code ?? (failed ? 1 : 0));
 }
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => stop(130));
@@ -127,6 +130,8 @@ const t = {
   clear: (file) => rmSync(`${base}/${file}`, { force: true }),
   load: (folder = `${base}/ext`) => chrome.loadExtension(folder),
   openMusic,
+  /** 아무 주소나 여는 탭. */
+  open: (host) => chrome.open(`http://${host}:${pages.port}/`),
   /** 확장을 넣고 음악 탭을 연 뒤, 앱이 음악을 틀 때까지 기다린다. */
   playing: async () => {
     await t.load();
@@ -144,6 +149,18 @@ const t = {
   },
   /** 정보 창에 보일 값. 최신 버전은 가짜 GitHub에 묻는다. */
   about: (values = {}) => t.signal("about", JSON.stringify({ api: `http://127.0.0.1:${pages.port}`, key: publicKey, ...values })),
+  /** 앱이 갑자기 꺼진 것처럼 끝내고, 다시 켠다. */
+  crash: () => { try { execFileSync("pkill", ["-9", "-f", `${app}/Contents/MacOS/NonStopSound --log-to`]); } catch {} },
+  reopen: () => {
+    rmSync(`${base}/log2.txt`, { force: true });
+    execFileSync("open", ["-g", app, "--args", "--log-to", `${base}/log2.txt`]);
+  },
+  /** 저장된 설정 전부. 창 위치처럼 macOS가 적는 것은 뺀다. */
+  settings: () => {
+    const all = JSON.parse(execFileSync("python3", ["-c", "import plistlib,sys,json; print(json.dumps(plistlib.loads(sys.stdin.buffer.read()), default=str, sort_keys=True))"],
+      { input: execFileSync("defaults", ["export", id, "-"]) }));
+    return Object.fromEntries(Object.entries(all).filter(([key]) => !/^(NS|SU)/.test(key)));
+  },
   app, makeUpdate, signed, otherKey: () => generateKeyPairSync("ed25519"),
   /** 가짜 GitHub 릴리스에 파일을 올린다. signature를 null로 주면 서명 파일이 없다. */
   release: (version, archive, signature = signed(archive)) => {
@@ -173,8 +190,9 @@ const t = {
 };
 
 try {
-  await start();
-  await (await import(`../scenarios/${name}.mjs`)).default(t);
+  const scenario = await import(`../scenarios/${name}.mjs`);
+  await start(scenario);           // fresh를 내보내면 처음 켠 사람처럼 시작한다
+  await scenario.default(t);
 } catch (error) {
   if (!stopping) ok(false, String(error.stack));
 }

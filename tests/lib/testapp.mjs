@@ -35,7 +35,14 @@ const EDITS = {
   "Settings.swift": [
     ["    private static var playing: NSSound?", "    static var isPlaying: Bool { playing?.isPlaying == true }\n    private static var playing: NSSound?"],
   ],
+  // 진짜 Spotify에는 묻지 않는다. "spotify" 파일이 가짜 Spotify이고, 받은 지시는 "spotify.log"에 남긴다.
+  "Spotify.swift": [
+    ["static var isInstalled: Bool { ", 'static var isInstalled: Bool { testHas("spotify") }\n    private static var realInstalled: Bool { '],
+    ["static var isRunning: Bool { ", 'static var isRunning: Bool { testHas("spotify") }\n    private static var realRunning: Bool { '],
+    ["    private static func answer(_ what: String) -> SpotifyReply {\n", "    private static func answer(_ what: String) -> SpotifyReply {\n        if true { return testSpotify(what) }\n"],
+  ],
   "main.swift": [
+    ["Audio.microphoneUsers()", "testMicrophone()"],
     ["let output = Audio.currentOutput()\n        watchOutput", "testHook()\n        let output = testOutput()\n        watchOutput"],
     ["gate.apply(listener.measure(running), settings", "gate.apply(listener.measure(running) + testOther(), settings"],
     // 다시 켜진 앱의 로그는 log2.txt에 남긴다.
@@ -61,6 +68,10 @@ export function buildTestApp(root, folder) {
     }
     writeFileSync(`${src}/${file}`, text);
   }
+  // 글과 크롬 확장의 _locales는 build.sh와 같은 방법으로 만든다.
+  mkdirSync(`${folder}/Contents`, { recursive: true });
+  cpSync(`${root}/app/Info.plist`, `${folder}/Contents/Info.plist`);
+  execFileSync("python3", [`${root}/tools/translations.py`, "build", `${folder}/Contents`], { stdio: ["ignore", "inherit", "inherit"] });
   cpSync(`${root}/tests/app/Test.swift`, `${src}/Test.swift`);
   appendFileSync(`${src}/main.swift`, readFileSync(`${root}/tests/app/hooks.swift`));
 
