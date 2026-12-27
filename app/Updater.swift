@@ -28,6 +28,11 @@ enum UpdateSchedule {
         answered ? now.addingTimeInterval(interval.seconds * (1 + 0.04 * chance)) : now.addingTimeInterval(retry * (1 + 0.5 * chance))
     }
 
+    /// 정보 창을 열 때 새로 물을지. 몇 분 안에 다시 열면 지난 답을 보인다. GitHub은 한 시간에 60번까지만 답한다.
+    static func asksOnOpen(_ mode: UpdateMode, askedAt: Date?, now: Date) -> Bool {
+        mode != .never && askedAt.map { abs(now.timeIntervalSince($0)) >= 300 } != false
+    }
+
     static func isDue(_ next: Date, now: Date, _ interval: UpdateInterval) -> Bool {
         // 맥의 시계를 앞으로 돌렸다가 되돌리면 다음 때가 너무 멀리 남는다.
         now >= next || next.timeIntervalSince(now) > interval.seconds * 1.5
@@ -45,6 +50,8 @@ enum UpdateSchedule {
         check(!isDue(week, now: now.addingTimeInterval(6 * 86_400), .week) && isDue(week, now: week, .week), "일주일에 한 번 확인한다")
         let failed = next(after: now, .week, answered: false, chance: 0)
         check(!isDue(failed, now: now.addingTimeInterval(3599), .week) && isDue(failed, now: now.addingTimeInterval(3600), .week), "연결하지 못하면 한 시간 넘게 쉬고 다시 확인한다")
+        check(asksOnOpen(.notify, askedAt: nil, now: now) && asksOnOpen(.install, askedAt: now, now: now.addingTimeInterval(300))
+            && !asksOnOpen(.notify, askedAt: now, now: now.addingTimeInterval(299)) && !asksOnOpen(.never, askedAt: nil, now: now), "정보 창을 열면 확인하되 5분 안에는 다시 묻지 않는다")
         check(isDue(now.addingTimeInterval(400 * 86_400), now: now, .week), "시계가 되돌아가도 확인을 멈추지 않는다")
         return ok
     }
@@ -80,6 +87,9 @@ final class Updater: ObservableObject {
     private var skipped: String? { didSet { defaults.set(skipped, forKey: "updateSkipped") } }
     private var noticed: String? { didSet { defaults.set(noticed, forKey: "updateNoticed") } }
     private var failed: String? { didSet { defaults.set(failed, forKey: "updateFailedVersion") } }      // 저절로 다시 설치하지 않을 버전
+    /// 정보 창을 열어서 찾은 버전. 정한 때의 확인에서 다시 찾기 전에는 저절로 설치하지 않는다.
+    private var looked: String? { didSet { defaults.set(looked, forKey: "updateLooked") } }
+    var askedAt: Date?
     private var ready: (update: PreparedUpdate, asked: Bool)?
     private let startedAt = Date()
 
@@ -96,6 +106,7 @@ final class Updater: ObservableObject {
         skipped = defaults.string(forKey: "updateSkipped")
         noticed = defaults.string(forKey: "updateNoticed")
         failed = defaults.string(forKey: "updateFailedVersion")
+        looked = defaults.string(forKey: "updateLooked")
         found = defaults.string(forKey: "updateFound").flatMap { ReleaseCheck.isNewer($0, than: AppDelegate.version) ? $0 : nil }
     }
 
@@ -114,32 +125,44 @@ final class Updater: ObservableObject {
             return onReady?(ready.update) ?? ()
         }
         guard mode != .never, let project = AboutInfo.current.project, Date().timeIntervalSince(startedAt) > UpdateSchedule.first else { return }
-        if result != .checking, !stage.isWorking, UpdateSchedule.isDue(next, now: Date(), interval) { return ask(project, asked: false) }
-        if mode == .install, quiet, let found, found != failed, !stage.isWorking, ready == nil, Installer.canReplace { install(asked: false) }
+        if result != .checking, !stage.isWorking, UpdateSchedule.isDue(next, now: Date(), interval) { return ask(project, .schedule) }
+        if mode == .install, quiet, let found, found != failed, found != looked, !stage.isWorking, ready == nil, Installer.canReplace { install(asked: false) }
     }
 
     /// 사용자가 눌러서 확인한다. 건너뛴 버전도 다시 보인다.
     func check() {
         guard result != .checking, let project = AboutInfo.current.project else { return }
-        ask(project, asked: true)
+        ask(project, .button)
     }
 
-    private func ask(_ project: String, asked: Bool) {
+    /// 정보 창을 열 때 부른다. 보이기만 하고 알리거나 설치하지 않으며, 정한 때의 확인도 미루지 않는다.
+    func look() {
+        guard result != .checking, !stage.isWorking, let project = AboutInfo.current.project, UpdateSchedule.asksOnOpen(mode, askedAt: askedAt, now: Date()) else { return }
+        ask(project, .window)
+    }
+
+    private enum Why { case schedule, button, window }
+
+    private func ask(_ project: String, _ why: Why) {
         result = .checking
-        ReleaseCheck.ask(project, current: AppDelegate.version) { [weak self] in self?.answered($0, asked: asked) }
+        askedAt = Date()
+        ReleaseCheck.ask(project, current: AppDelegate.version) { [weak self] in self?.answered($0, why) }
     }
 
-    private func answered(_ answer: ReleaseCheck, asked: Bool) {
+    private func answered(_ answer: ReleaseCheck, _ why: Why) {
+        let asked = why == .button
         result = answer
         let known = [.latest, .none].contains(answer) || answer.version != nil
         if known { checkedAt = Date() }
-        next = UpdateSchedule.next(after: Date(), interval, answered: known, chance: .random(in: 0...1))
-        Log.shared.add("\(asked ? L("update.check_latest") : L("log.update_check")): \(answer.text)")
+        if why != .window { next = UpdateSchedule.next(after: Date(), interval, answered: known, chance: .random(in: 0...1)) }
+        Log.shared.add("\(asked ? L("update.check_latest") : why == .window ? L("log.update_look") : L("log.update_check")): \(answer.text)")
         if known, answer.version == nil { found = nil }
         guard let version = answer.version else { return }
         if asked { skipped = nil }
         guard version != skipped else { return }
+        if why != .window { looked = nil } else if found != version { looked = version }
         found = version
+        guard why != .window else { return }
         // 저절로 설치할 것이면 알리지 않는다. 설치할 수 없으면 알린다.
         let installs = mode == .install && version != failed && Installer.canReplace
         if !asked, !installs, noticed != version { noticed = version; onFound?(version) }
@@ -181,6 +204,11 @@ final class Updater: ObservableObject {
 
     /// 고르는 값만 처음으로 되돌린다.
     func reset() { (mode, interval) = (.notify, .day) }
+
+    /// 마지막으로 확인한 때.
+    var checkedText: String {
+        checkedAt.map { L("update.last", ["time": $0.formatted(.dateTime.locale(Language.current.locale).month().day().hour().minute())]) } ?? L("update.last_never")
+    }
 
     var canInstall: Bool { Installer.canReplace }
 
@@ -243,7 +271,7 @@ struct UpdateSection: View {
                 Button(L("update.check_now")) { updater.check() }.disabled(updater.result == .checking || updater.stage.isWorking)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(updater.checkedAt.map { L("update.last", ["time": $0.formatted(.dateTime.locale(Language.current.locale).month().day().hour().minute())]) } ?? L("update.last_never"))
+                    Text(updater.checkedText)
                     if updater.result != .idle, updater.result.version == nil {
                         Text(updater.result.text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }

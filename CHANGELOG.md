@@ -2,6 +2,17 @@
 
 앱 버전 기준입니다. 날짜는 그 버전의 커밋 날짜입니다. 1.1.1보다 앞선 버전은 커밋으로 남아 있지 않습니다.
 
+## 1.13.0 - 2026-12-28
+
+- **첫 설정을 새로 꾸몄습니다.** 환영 인사와 앱 아이콘으로 시작하고, 왼쪽에 끝난 단계와 남은 단계, 거기서 할 일이 보입니다. 이미 연결했거나 허용한 것은 끝난 것으로 보입니다. macOS의 **동작 줄이기** 를 켜면 움직이지 않습니다.
+- **단축키를 바로 눌러 볼 수 있습니다.** 첫 설정과 **일반** 화면의 단축키 칸에서 누르면 초록색으로 켜지며 **인식됐습니다** 라고 보입니다. 이 칸이 보이는 동안에는 확인만 하고 자동 전환은 바뀌지 않습니다. 화면을 떠나거나 다른 앱으로 가면 다시 원래대로 동작합니다.
+- 10초 넘게 눌리지 않으면 다른 앱이 먼저 가져갔을 수 있다고 알려 줍니다.
+- 첫 설정에서 고르는 중인 단축키는 **시작하기** 를 누르기 전까지 다른 곳에서 동작하지 않습니다.
+- **정보 창을 열면 새 버전을 스스로 확인합니다.** 업데이트를 **확인하지 않음** 으로 두었으면 묻지 않습니다. 5분 안에 다시 열면 지난 답을 보이고, 정보 창에서 찾았다고 해서 저절로 설치하지는 않습니다.
+- 새 단축키를 기다리다가 다른 앱으로 가면 쓰던 단축키가 듣지 않던 것을 고쳤습니다.
+
+**In English:** A friendlier first-time setup that shows what is left to do. Try your shortcut right where you set it: it lights up when the app receives it, without changing auto-pause. The About window now checks for a new version when you open it. After updating, macOS asks you to allow System Audio Recording again.
+
 ## 1.12.0 - 2026-12-28
 
 - **통화할 때 멈추기**: Zoom, Teams, Discord, FaceTime 같은 통화 앱이 마이크를 쓰면 음악을 멈추고, 끝나면 이어 틉니다. 새 **통화** 화면에서 앱을 더하거나 빼고, 어떤 앱이든 마이크를 쓰면 멈추게 하거나 끌 수 있습니다. 크롬은 Google Meet, Teams, Zoom, Discord 웹사이트가 열려 있을 때만 통화로 봅니다. 마이크 권한은 필요 없습니다.

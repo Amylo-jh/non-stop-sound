@@ -30,6 +30,8 @@ export default async (t) => {
   t.ok(await t.until(() => t.log().includes("찾지 못함 최신 버전 확인"), 3000), "저장소를 비워 두면 확인 버튼이 없다");
 
   t.about(full);
+  t.signal("update-never");
+  await t.sleep(600);
   t.signal("open-about");
   await shot("about-full-light", "about");
   await press("GitHub 저장소");
@@ -37,7 +39,7 @@ export default async (t) => {
   await press("개발자의 GitHub 프로필");
   t.ok(t.log().includes("링크 열기 https://github.com/example\n"), "아이콘을 누르면 개발자의 GitHub을 연다");
   await t.sleep(1500);
-  t.ok(t.requests().length === 0, "누르기 전에는 최신 버전을 묻지 않는다");
+  t.ok(t.requests().length === 0, "확인하지 않음이면 창을 열어도 묻지 않는다");
 
   await ask({ body: '{"tag_name":"v0.1"}' }, "최신 버전입니다", "지금 것이 더 새로우면 최신이라고 한다");
   const [{ url, headers }] = t.requests();
@@ -51,6 +53,37 @@ export default async (t) => {
   await shot("about-newer-light", "about");
   await press("변경 내용 보기");
   t.ok(t.log().includes("링크 열기 https://github.com/example/app/releases/tag/v999.10\n") && !t.log().includes("example.com"), "답에 든 주소가 아니라 우리 저장소를 연다");
+
+  // 창을 열면 스스로 확인한다.
+  const looks = () => t.count("정보 창을 열어 새 버전 확인: ");
+  const open = async () => { t.signal("close-about"); await t.sleep(500); t.signal("open-about"); await t.sleep(1500); };
+  t.github({ body: '{"tag_name":"v0.1"}' });
+  t.signal("update-notify");
+  await t.sleep(600);
+  await open();
+  t.ok(looks() === 0, "방금 확인했으면 창을 열어도 다시 묻지 않는다");
+  t.github({ body: '{"tag_name":"v0.1"}', delay: 2500 });
+  t.signal("look-later");
+  await t.sleep(600);
+  const sent = t.requests().length;
+  await open();
+  await shot("about-checking-light", "about");
+  await open();
+  t.ok(await t.until(() => looks() === 1, 4000) && t.requests().length === sent + 1, "오래됐으면 스스로 확인하고, 확인하는 동안 닫았다 열어도 한 번만 묻는다");
+  await shot("about-latest-light", "about");
+  await open();
+  t.ok(t.requests().length === sent + 1, "몇 분 안에 다시 열면 지난 답을 보인다");
+  t.github({ body: '{"tag_name":"v999.11"}' });
+  t.signal("update-install"); t.signal("look-later");
+  await t.sleep(600);
+  await open();
+  t.signal("close-about"); t.signal("close-window");
+  await t.sleep(4000);
+  t.ok(looks() === 2 && t.log().includes("새 버전이 있습니다 (999.11)") && !t.log().includes("업데이트 내려받기"), "자동으로 설치여도 창을 열어 찾은 것은 설치하지 않는다");
+  t.signal("update-never");
+  await t.sleep(600);
+  t.signal("open-about");
+  await t.sleep(600);
 
   t.github({ body: "{}", delay: 14000 });
   const asked = t.requests().length, before = count(), started = Date.now();

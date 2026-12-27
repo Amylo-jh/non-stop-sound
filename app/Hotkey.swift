@@ -82,10 +82,52 @@ final class Hotkey: ObservableObject {
     private var registered: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private var monitor: Any?
-    private var wanted: Shortcut?
+    private(set) var wanted: Shortcut?
+
+    // 눌러 보는 화면에 쓰는 값
+    @Published private(set) var lit = false             // 방금 눌려서 표시하는 중
+    @Published private(set) var bounce = false
+    @Published private(set) var unanswered = false      // 한참 동안 눌리지 않아 도움말을 보인다
+    let probes = NSHashTable<NSView>.weakObjects()     // 화면을 바꾸는 동안에는 둘일 수 있다
+    var isFront: (NSWindow) -> Bool = { NSApp.isActive && $0.isKeyWindow }
+    private var waitingSince: Date?
+    private var answered = false
+    private var shows = 0
+
+    /// 단축키 칸이 지금 쓰는 창에 보이는지. 그동안에는 눌러도 표시만 한다.
+    var isTesting: Bool {
+        probes.allObjects.contains { view in
+            guard let window = view.window else { return false }
+            return !view.isHiddenOrHasHiddenAncestor && !view.visibleRect.isEmpty && isFront(window)
+        }
+    }
+
+    /// 0.4초마다 불려 등록할 단축키를 맞추고, 눌러 보라고 한 뒤 얼마나 지났는지 본다.
+    func sync(_ shortcut: Shortcut?) {
+        let testing = isTesting
+        // 새 단축키를 기다리다가 다른 앱으로 가면 쓰던 단축키를 되살린다.
+        if recording { if testing { return } else { cancel() } }
+        // 화면에 다시 왔을 때는 그사이 다른 앱이 놓아주었을 수 있어 한 번 더 해 본다.
+        if shortcut != wanted || (testing && waitingSince == nil && problem == .taken) { set(shortcut) }
+        if !testing { waitingSince = nil; answered = false } else if waitingSince == nil { waitingSince = Date() }
+        let late = testing && shortcut != nil && problem == nil && !answered && waitingSince.map { Date().timeIntervalSince($0) > 10 } == true
+        if unanswered != late { unanswered = late }
+    }
+
+    /// 눌린 것을 잠깐 표시한다. 표시하는 중에 또 누르면 처음부터 다시 보인다.
+    func show() {
+        shows += 1
+        let now = shows
+        (answered, unanswered, lit, bounce) = (true, false, true, true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in self?.bounce = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in if self?.shows == now { self?.lit = false } }
+        NSAccessibility.post(element: NSApp.keyWindow ?? NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: L("shortcut.works"), .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
 
     /// nil이면 단축키를 쓰지 않는다.
     func set(_ shortcut: Shortcut?) {
+        if shortcut != wanted { (waitingSince, answered, lit) = (nil, false, false) }
         wanted = shortcut
         problem = nil
         release()

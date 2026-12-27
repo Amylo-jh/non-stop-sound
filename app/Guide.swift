@@ -42,21 +42,20 @@ struct GuideView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 5) {
-                    ForEach(GuideStep.allCases, id: \.self) { one in
-                        Capsule().fill(one.rawValue <= step.rawValue ? Color.accentColor : Color.primary.opacity(0.15)).frame(height: 4)
+            HStack(spacing: 0) {
+                GuideList(list: GuideProgress.list(at: step, ready: isReady), player: settings.player)
+                Divider()
+                ZStack {
+                    // 단계를 바꿀 때 잠깐 겹쳐 바뀐다. 아래의 버튼은 밖에 있어 기다리지 않고 누를 수 있다.
+                    VStack(spacing: 0) {
+                        heading
+                        Form { content }.formStyle(.grouped)
                     }
+                    .id(step).transition(.opacity)
                 }
-                .accessibilityElement()
-                .accessibilityLabel(L("guide.progress", ["total": GuideStep.allCases.count, "step": step.rawValue + 1]))
-                .padding(.bottom, 8)
-                Text(step.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text(step.text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .animation(Motion.reduced ? nil : .easeInOut(duration: 0.2), value: step)
+                .accessibilitySortPriority(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20).padding(.top, 16)
-            Form { content }.formStyle(.grouped)
             Divider()
             HStack {
                 if step != .language { Button(L("guide.back")) { settings.guideStep -= 1 } }
@@ -74,8 +73,23 @@ struct GuideView: View {
         }
     }
 
+    @ViewBuilder private var heading: some View {
+        if step == .language || step == .done {
+            GuideHero(icon: AppIcon.image(settings.icon) ?? NSApp.applicationIconImage, title: step == .done ? step.title : L("guide.welcome"),
+                      text: step == .done ? step.text : L("guide.welcome_about"), finished: step == .done)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(step.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(step.text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20).padding(.top, 16)
+        }
+    }
+
     /// 이 단계에서 할 일이 끝났는지. 끝나지 않아도 넘어갈 수 있다.
-    private var isReady: Bool {
+    private var isReady: Bool { isReady(step) }
+    private func isReady(_ step: GuideStep) -> Bool {
         switch step {
         case .connect: return settings.player == .spotify ? app.spotify.status == .ready : settings.chromeConnected
         case .sound: return settings.meterGranted
@@ -85,7 +99,7 @@ struct GuideView: View {
 
     @ViewBuilder private var content: some View {
         switch step {
-        case .language: Section { LanguagePicker(settings: settings).pickerStyle(.radioGroup) }
+        case .language: Section { LanguagePicker(settings: settings).pickerStyle(.radioGroup) } footer: { Text(step.text) }
         case .player: PlayerPicker(settings: settings)
         case .connect: ConnectStep(settings: settings, model: model, app: app)
         case .devices: DevicesPage(settings: settings)
@@ -206,12 +220,15 @@ struct ShortcutSection: View {
                         Button(L("common.default")) { hotkey.cancel(); settings.hotkey = .base }.disabled(settings.hotkey == .base)
                     }
                 }
+                .background(HotkeyProbe(hotkey: hotkey))
                 if let problem = hotkey.problem {
                     Label(problem.text, systemImage: "exclamationmark.triangle").foregroundStyle(Color.orange).fixedSize(horizontal: false, vertical: true)
+                } else if !hotkey.recording {
+                    HotkeyTestRow(hotkey: hotkey, shortcut: settings.hotkey)
                 }
             }
         } footer: {
-            Text(hotkey.recording ? L("shortcut.cancel_hint") : L("shortcut.no_permission"))
+            Text(hotkey.recording ? L("shortcut.cancel_hint") : settings.hotkeyOn ? L("shortcut.no_permission") : L("shortcut.off"))
         }
         .onDisappear { hotkey.cancel() }
     }

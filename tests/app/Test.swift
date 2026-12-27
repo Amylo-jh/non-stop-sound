@@ -152,3 +152,9 @@ func testKey(_ window: NSWindow, _ name: String) {
                                           charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)
     }
 }
+
+/// 첫 설정의 아이콘이 움직이는 중인지.
+func testMoving(_ view: NSView?) -> Bool {
+    guard let view else { return false }
+    return (view as? GuideIcon.IconView)?.isMoving == true || view.subviews.contains { testMoving($0) }
+}

@@ -61,7 +61,7 @@ Abre YouTube Music en Chrome y pon una canción. Ya está. Sigue a lo tuyo.
 | Pausas tú la música | Se queda en pausa hasta que la pongas de nuevo |
 | Se acaba la lista de reproducción | Vuelve a empezar. También puede parar y avisarte |
 | Escuchas con un dispositivo que no elegiste | Nada |
-| Quieres desactivarla un rato | Apágala 30 minutos o 1 hora desde el icono de la barra de menús, o usa el atajo (⌃⌥⌘N, que puedes cambiar) |
+| Quieres desactivarla un rato | Apágala 30 minutos o 1 hora desde el icono de la barra de menús, o usa el atajo (⌃⌥⌘N, que puedes cambiar y probar al momento) |
 
 Lo demás, como ignorar una app o decidir a partir de qué volumen reacciona, está en **Ajustes**, en el icono de la barra de menús.
 
@@ -151,7 +151,7 @@ En la configuración inicial o en la pantalla **Reproducción** puedes elegir la
 <details>
 <summary><b>Actualizaciones</b></summary>
 
-Se eligen en la pantalla **General**. La app comprueba si hay versiones nuevas una vez al día o a la semana.
+Se eligen en la pantalla **General**. La app comprueba si hay versiones nuevas una vez al día o a la semana. También lo comprueba al abrir la ventana de información, pero solo muestra el resultado.
 
 - **Avisar si hay versión nueva** (por defecto): avisa una vez en la barra de menús y muestra **Instalar**, **Ver novedades** y **Omitir esta versión** en el menú y en la pantalla General.
 - **Instalar automáticamente**: instala y reinicia la app cuando no estás escuchando otra cosa ni tienes abierta su ventana.

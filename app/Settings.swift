@@ -199,6 +199,13 @@ final class Settings: ObservableObject {
         guiding = false
     }
 
+    /// 첫 설정을 열기 전에 쓰던 단축키.
+    var hotkeyBefore: Shortcut? {
+        guard let old = defaults.dictionary(forKey: "guideBackup"), old["hotkeyOn"] as? Bool == true else { return nil }
+        let keys = old["hotkey"] as? [Int] ?? []
+        return keys.count == 2 ? Shortcut(code: UInt32(clamping: keys[0]), modifiers: UInt32(clamping: keys[1])) : .base
+    }
+
     /// 권한 때문에 다시 켤 때, 보던 단계부터 잇게 한다.
     func keepGuide() { if guiding, setupDone { defaults.set(true, forKey: "guideResume") } }
     var resumesGuide: Bool { defaults.bool(forKey: "guideResume") }

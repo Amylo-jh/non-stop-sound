@@ -13,6 +13,7 @@ extension AppDelegate {
         if take("update-due") { updater.next = .distantPast }
         if take("update-go") { updater.install() }
         if take("update-skip") { updater.skip() }
+        if take("look-later") { updater.askedAt = updater.askedAt?.addingTimeInterval(-301) }
         if take("update-check") { updater.check() }
         if take("lost-permission") { settings.grantedBuild = "예전 빌드" }
         if testHas("watch-update") {
@@ -22,6 +23,13 @@ extension AppDelegate {
         }
         if take("replay") { replay() }
         if take("hotkey-on") { settings.hotkeyOn = true }
+        // 시험하는 사람이 다른 앱을 쓰고 있어도 되게, 창이 앞에 있는지를 정해 준다.
+        if take("front-yes") { hotkey.isFront = { $0.isVisible && !$0.isMiniaturized } }
+        if take("front-no") { hotkey.isFront = { _ in false } }
+        if take("minimize") { window.miniaturize(nil); hotkey.isFront = { NSApp.isActive && $0.isKeyWindow } }
+        if take("scroll-bottom"), let scroll = hotkey.probes.allObjects.first(where: { $0.window != nil })?.enclosingScrollView, let page = scroll.documentView {
+            page.scroll(NSPoint(x: 0, y: page.isFlipped ? page.bounds.maxY : 0))
+        }
         if take("hotkey-press") {
             // 단축키를 누르면 macOS가 앱에 보내는 것과 같은 이벤트.
             var event: EventRef?
@@ -49,6 +57,7 @@ extension AppDelegate {
         if take("guide") { startGuide() }
         if let text = try? String(contentsOf: testBase.appendingPathComponent("step"), encoding: .utf8), take("step") { settings.guideStep = Int(text) ?? 0 }
         if take("spotify-choose") { settings.player = .spotify }
+        if take("youtube-choose") { settings.player = .youtube }
         if let code = try? String(contentsOf: testBase.appendingPathComponent("language"), encoding: .utf8), take("language") { settings.language = code }
         if let mode = try? String(contentsOf: testBase.appendingPathComponent("mic-mode"), encoding: .utf8), take("mic-mode") { settings.mic.mode = MicMode(rawValue: mode)! }
         if let end = try? String(contentsOf: testBase.appendingPathComponent("mic-end"), encoding: .utf8), take("mic-end") { settings.micEnd = MicEnd(rawValue: end)! }
@@ -57,7 +66,7 @@ extension AppDelegate {
         if take("ask-reset") { DispatchQueue.main.async { self.askReset() } }
         if take("ask-guide") { DispatchQueue.main.async { self.askGuide() } }
         if testHas("watch-state") {
-            try? "상태 \(stateText), 안내 \(settings.guiding) \(settings.guideStep), 단축키 \(settings.hotkeyOn) \(settings.hotkey.text) \(hotkey.problem?.text ?? "없음"), 막대 \(barNow), 너비 \(Int(item.button?.frame.width ?? 0)), 알림창 \(NSApp.modalWindow != nil), 제목 \(aboutWindow.title), 음악 앱 \(settings.player.rawValue)."
+            try? "상태 \(stateText), 안내 \(settings.guiding) \(settings.guideStep), 단축키 \(settings.hotkeyOn) \(settings.hotkey.text) \(hotkey.problem?.text ?? "없음"), 등록 \(hotkey.wanted?.text ?? "없음"), 확인 중 \(hotkey.isTesting), 표시 \(hotkey.lit), 도움말 \(hotkey.unanswered), 기다림 \(hotkey.recording), 움직임 \(testMoving(window.contentView)), 막대 \(barNow), 너비 \(Int(item.button?.frame.width ?? 0)), 알림창 \(NSApp.modalWindow != nil), 제목 \(aboutWindow.title), 음악 앱 \(settings.player.rawValue)."
                 .write(to: testBase.appendingPathComponent("state.txt"), atomically: true, encoding: .utf8)
         }
         if take("toggle") { settings.setEnabled(!settings.enabled) }

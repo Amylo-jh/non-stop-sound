@@ -61,7 +61,7 @@ Open YouTube Music in Chrome and play a song. That's it. Carry on as usual.
 | You pause the music yourself | It stays paused until you play it again |
 | Your playlist ends | It starts over. You can have it stop and tell you instead |
 | You listen on a device you didn't pick | Nothing |
-| You want a break from it | Turn it off for 30 minutes or 1 hour from the menu bar icon, or use the shortcut (⌃⌥⌘N, which you can change) |
+| You want a break from it | Turn it off for 30 minutes or 1 hour from the menu bar icon, or use the shortcut (⌃⌥⌘N, which you can change and test on the spot) |
 
 Everything else, such as ignoring an app or choosing how loud a sound has to be, is under **Settings** in the menu bar icon.
 
@@ -151,7 +151,7 @@ In the first-time setup or on the **Playback** page you can choose the Spotify M
 <details>
 <summary><b>Updates</b></summary>
 
-Choose on the **General** page. The app checks once a day or once a week.
+Choose on the **General** page. The app checks once a day or once a week. It also checks when you open the About window, but only to show you the result.
 
 - **Tell me about new versions** (the default): tells you once in the menu bar, then offers **Install**, **What’s New** and **Skip This Version** in the menu and on the General page.
 - **Install automatically**: installs and relaunches the app at a time when you aren't listening to something else and the app window is closed.

@@ -9,7 +9,7 @@ export default async (t) => {
   t.ok(await t.until(() => t.log().includes("단축키로 자동 전환을 끔") && state().includes("자동 전환 꺼짐"), 3000) && power() === false, "누르면 꺼지고 메뉴 막대에 알린다");
   t.signal("hotkey-press");
   t.ok(await t.until(() => t.log().includes("단축키로 자동 전환을 켬"), 3000) && power() === true, "다시 누르면 켜진다");
-  t.signal("light"); t.signal("size-640x1250"); t.signal("page-general");
+  t.signal("front-yes"); t.signal("light"); t.signal("size-640x1250"); t.signal("page-general");
   await t.sleep(900);
   t.signal("hotkey-record", "8|m");
   t.ok(await t.until(() => state().includes("둘 이상의 보조 키"), 3000), "⌘C 같은 것은 받지 않는다");
@@ -20,6 +20,8 @@ export default async (t) => {
   t.ok(await t.until(() => state().includes("이미 쓰는 단축키"), 3000), "macOS가 쓰는 단축키는 받지 않는다");
   t.signal("hotkey-record", "35|co");
   t.ok(await t.until(() => state().includes("단축키 true ⌃⌥P 없음"), 3000), "다른 것으로 바꾼다");
+  t.signal("close-window");
+  await t.until(() => state().includes("확인 중 false"), 3000);
   const before = t.count("단축키로 자동 전환을 끔");
   t.signal("hotkey-press");
   t.ok(await t.until(() => t.count("단축키로 자동 전환을 끔") === before + 1, 3000), "바꾼 뒤에도 동작한다");

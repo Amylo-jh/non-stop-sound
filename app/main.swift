@@ -11,7 +11,7 @@ if CommandLine.arguments.contains("--self-test") {
     let passed = [Switcher.selfTest(), Log.selfTest(), Power.selfTest(), StatusFacts.selfTest(),
                   Reading.selfTest(), SoundLog.selfTest(), Activity.selfTest(), SoundOrder.selfTest(),
                   AppIcon.selfTest(), Hold.selfTest(), Sensitivity.selfTest(), Preview.selfTest(), Notice.selfTest(), ExtensionUpdate.selfTest(),
-                  Translation.selfTest(), MicHold.selfTest(), SpotifyTracker.selfTest(), Shortcut.selfTest(), ReleaseCheck.selfTest(), LaunchNotice.selfTest(), Place.selfTest(), UpdateSchedule.selfTest(), Updater.selfTest(), Installer.selfTest(), AboutInfo.selfTest()]
+                  Translation.selfTest(), MicHold.selfTest(), SpotifyTracker.selfTest(), Shortcut.selfTest(), HotkeyUse.selfTest(), GuideProgress.selfTest(), ReleaseCheck.selfTest(), LaunchNotice.selfTest(), Place.selfTest(), UpdateSchedule.selfTest(), Updater.selfTest(), Installer.selfTest(), AboutInfo.selfTest()]
     exit(passed.contains(false) ? 1 : 0)
 }
 if CommandLine.arguments.contains("--icons") { AppIcon.all.forEach { print($0.file) }; exit(0) }      // build.sh가 쓴다
@@ -124,9 +124,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         updater.onFound = { [weak self] in self?.flash = ("arrow.down.circle.fill", L("notice.version", ["version": $0]), Date()); self?.showBar() }
         settings.onLanguage = { [weak self] in self?.languageChanged() }
         settings.onPlayer = { [weak self] in self?.playerChanged() }
-        settings.onHotkey = { [weak self] in self?.applyHotkey() }
-        hotkey.onPress = { [weak self] in self?.toggleByKey() }
-        applyHotkey()
+        settings.onHotkey = { [weak self] in self?.syncHotkey() }
+        hotkey.onPress = { [weak self] in self?.hotkeyPressed() }
+        syncHotkey()
         updater.start()
         updater.onReady = { [weak self] in self?.replaceSelf(with: $0) }
         if let reason = settings.takeHold() { hold.restore(reason); Log.shared.add(L("log.hold_kept", ["reason": reason.why])) }
@@ -153,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func tick() {
         defer { refreshModel() }
+        syncHotkey()
         if Date().timeIntervalSince(refreshedAt) > 1 {
             refreshedAt = Date()
             settings.refresh(chromeConnected: bridge.music != nil)
@@ -213,7 +214,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // Spotify를 고르고 확장을 쓰지 않으면 크롬도 다른 앱처럼 통째로 잰다.
         let tabs = bridge.music
         let running = Audio.runningSources().filter {
-            settings.player == .spotify ? $0.value.id != SpotifyPlayer.appID && (tabs == nil || !Self.isChrome($0.value.id)) : !Self.isChrome($0.value.id)
+            // 개발할 때 켜는 이 앱의 시험용 사본은 목록에 넣지 않는다.
+            guard !$0.value.id.hasPrefix("local.nonstopsound") else { return false }
+            return settings.player == .spotify ? $0.value.id != SpotifyPlayer.appID && (tabs == nil || !Self.isChrome($0.value.id)) : !Self.isChrome($0.value.id)
         }
         for s in running.values where settings.apps[s.id] != s.name { settings.apps[s.id] = s.name }
         readings = gate.apply(listener.measure(running), settings.sensitivity, now: Date())
@@ -408,9 +411,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         tick()
     }
 
-    private func applyHotkey() {
-        guard !hotkey.recording else { return }
-        hotkey.set(settings.hotkeyOn ? settings.hotkey : nil)
+    private var wantedHotkey: Shortcut? {
+        HotkeyUse.wanted(chosen: settings.hotkeyOn ? settings.hotkey : nil, before: settings.hotkeyBefore, guiding: settings.guiding, testing: hotkey.isTesting)
+    }
+
+    private func syncHotkey() { hotkey.sync(wantedHotkey) }
+
+    /// 단축키를 고르는 화면에서는 눌린 것을 보이기만 하고, 그 밖에서는 자동 전환을 켜고 끈다.
+    private func hotkeyPressed() {
+        switch HotkeyUse.pressed(registered: hotkey.wanted, wanted: wantedHotkey, testing: hotkey.isTesting) {
+        case .toggle: toggleByKey()
+        case .show: hotkey.show()
+        case .nothing: syncHotkey()
+        }
     }
 
     private func toggleByKey() {

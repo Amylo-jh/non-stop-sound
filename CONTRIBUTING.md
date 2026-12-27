@@ -88,6 +88,7 @@ node tests/run.mjs owner queue
 | `Mic.swift` | 마이크를 쓰는 앱을 통화로 볼지, 끝난 뒤 언제 이어 틀지 |
 | `Player.swift`, `Spotify.swift` | 이어서 재생할 음악 앱. YouTube Music은 `Bridge.swift` 가 맡습니다 |
 | `Hotkey.swift` | 자동 전환 단축키 |
+| `HotkeyTest.swift` | 단축키를 눌러 보는 줄, 눌렀을 때 할 일 정하기 |
 | `Sensitivity.swift` | 소리 민감도와 앱별 기준, 이어진 소리 판단 |
 | `Preview.swift` | 예시를 듣는 동안 음악을 멈췄다 이어 트는 순서 |
 | `Notice.swift` | 메뉴 막대 알림의 색과 깜빡임 |
@@ -98,6 +99,7 @@ node tests/run.mjs owner queue
 | `Model.swift` | 창에 보이는 현재 값, 상태 문구, 앱 목록 순서 |
 | `Pages.swift`, `SoundsPage.swift`, `CallsPage.swift` | 앱 창의 화면들 |
 | `Guide.swift` | 첫 설정 |
+| `GuideSteps.swift` | 첫 설정의 진행 목록, 환영 화면과 움직임 |
 | `Phrase.swift` | 언어 고르기와 번역된 글 찾기 |
 | `Menus.swift` | 위쪽 메뉴, 메뉴 막대 아이콘의 메뉴, 도움말 |
 | `LogView.swift` | 로그 창과 로그 화면이 함께 쓰는 글, 실시간 최근 기록 |

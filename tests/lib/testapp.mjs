@@ -8,6 +8,8 @@ const EDITS = {
     ['hostName = "local.nonstopsound"', 'hostName = "local.nonstopsound.test"'],
     ['FileManager.default.homeDirectoryForCurrentUser\n        .appendingPathComponent("Library/Application Support")', "testBase"],
   ],
+  // 등록은 진짜로 하되, 개발자가 켜 둔 앱이나 함께 도는 다른 시험과 겹치지 않게 앱마다 다른 키(네 보조 키와 F13 너머의 키)를 쓴다.
+  "Hotkey.swift": [["RegisterEventHotKey(shortcut.code, shortcut.modifiers,", "RegisterEventHotKey(128 + UInt32(getpid()) % 4096, UInt32(cmdKey | controlKey | optionKey | shiftKey),"]],
   // 시험 창에서 "파일로 저장"을 켜도 개발자의 로그 파일에 섞이지 않게 한다.
   "Log.swift": [['FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/NonStopSound")', 'testBase.appendingPathComponent("logs")']],
   // 소개와 저장소, GitHub 대신 물을 서버를 "about" 파일로 정한다.

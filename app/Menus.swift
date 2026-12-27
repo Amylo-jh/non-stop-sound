@@ -222,6 +222,7 @@ extension AppDelegate {
         front()
         if !aboutWindow.isVisible { aboutWindow.center() }
         aboutWindow.makeKeyAndOrderFront(nil)
+        updater.look()
     }
 
     func openRelease(_ version: String) { AboutInfo.current.releasePage(version).map(openLink) }

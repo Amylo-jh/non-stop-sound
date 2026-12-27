@@ -93,13 +93,28 @@ struct AboutView: View {
         }
     }
 
+    /// 확인하는 동안과 답이 온 뒤에 창의 크기가 바뀌지 않게 자리를 비워 둔다.
     private var release: some View {
         VStack(spacing: 8) {
-            Button(L("update.check_latest")) { updater.check() }.disabled(updater.result == .checking || updater.stage.isWorking)
-            if updater.result != .idle, updater.result.version == nil {
-                Text(updater.result.text).font(.callout).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Group {
+                if updater.found != nil || updater.stage != .idle { UpdateOffer(updater: updater, app: app) } else { state }
             }
-            if updater.found != nil || updater.stage != .idle { UpdateOffer(updater: updater, app: app) }
+            .frame(maxWidth: .infinity, minHeight: 58)
+            Button(L("update.check_latest")) { updater.check() }.controlSize(.small).disabled(updater.result == .checking || updater.stage.isWorking)
+        }
+    }
+
+    private var state: some View {
+        HStack(spacing: 6) {
+            switch updater.result {
+            case .checking: ProgressView().controlSize(.small)
+            case .latest: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green).accessibilityHidden(true)
+            case .offline, .limited, .unreadable: Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.orange).accessibilityHidden(true)
+            default: EmptyView()
+            }
+            Text(updater.result == .idle ? updater.checkedText : updater.result.text).font(.callout)
+                .foregroundStyle(updater.result == .idle ? Color.secondary : Color.primary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
