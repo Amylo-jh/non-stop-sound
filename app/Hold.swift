@@ -3,28 +3,30 @@ import Foundation
 /// 플레이리스트가 끝나면 할 일. 재생 화면과 메뉴에서 고른다.
 enum QueueEnd: String, CaseIterable {
     case restart, stop
-    static let label = "플레이리스트가 끝나면"
-    var title: String { self == .restart ? "처음부터 다시 재생" : "멈추고 알려 주기" }
+    static var label: String { L("playback.queue_end") }
+    var title: String { self == .restart ? L("playback.queue_restart") : L("playback.queue_stop") }
 }
 
 /// 사용자가 직접 멈췄거나 플레이리스트가 끝나서, 다시 틀지 않고 기다리는 상태를 정하는 규칙.
 struct Hold {
     enum Reason: String {
-        case owner, ended, stuck
+        case owner, ended, stuck, call
 
         var title: String {
             switch self {
-            case .owner: return "음악 일시정지됨"
-            case .ended: return "플레이리스트 끝"
-            case .stuck: return "다시 재생하지 못함"
+            case .owner: return L("notice.paused")
+            case .ended: return L("notice.ended")
+            case .stuck: return L("notice.stuck")
+            case .call: return L("notice.call")
             }
         }
 
         var why: String {
             switch self {
-            case .owner: return "YouTube Music에서 직접 멈췄습니다"
-            case .ended: return "플레이리스트를 끝까지 재생했습니다"
-            case .stuck: return "플레이리스트가 끝난 뒤 다시 재생하지 못했습니다"
+            case .owner: return L("hold.owner", ["app": MusicApp.current.name])
+            case .ended: return L("hold.ended")
+            case .stuck: return L("hold.stuck")
+            case .call: return L("hold.call")
             }
         }
     }
@@ -147,8 +149,12 @@ struct Hold {
         tried = 0
     }
 
-    /// 앱을 다시 켜기 전에 멈춰 둔 상태를 이어받는다.
-    mutating func restore(_ why: Reason) { reason = why }
+    /// 앱을 다시 켜기 전에 멈춰 둔 상태를 이어받거나, 통화가 끝난 뒤 멈춰 둔다.
+    mutating func restore(_ why: Reason) {
+        reason = why
+        playing = false
+        restarting = false
+    }
 
     /// 자동 전환을 쉰다. 멈춰 둔 상태는 남긴다.
     mutating func idle() {

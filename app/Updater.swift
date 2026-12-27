@@ -6,16 +6,16 @@ enum UpdateMode: String, CaseIterable {
     case install, notify, never
     var title: String {
         switch self {
-        case .install: return "자동으로 설치"
-        case .notify: return "새 버전이 있으면 알림"
-        case .never: return "확인하지 않음"
+        case .install: return L("update.mode_install")
+        case .notify: return L("update.mode_notify")
+        case .never: return L("update.mode_never")
         }
     }
 }
 
 enum UpdateInterval: String, CaseIterable {
     case day, week
-    var title: String { self == .day ? "하루에 한 번" : "일주일에 한 번" }
+    var title: String { self == .day ? L("update.daily") : L("update.weekly") }
     var seconds: TimeInterval { self == .day ? 86_400 : 7 * 86_400 }
 }
 
@@ -64,7 +64,7 @@ final class Updater: ObservableObject {
     }
 
     private let defaults = UserDefaults.standard
-    @Published var mode: UpdateMode { didSet { defaults.set(mode.rawValue, forKey: "updateMode"); if mode != oldValue { Log.shared.add("업데이트: \(mode.title)") } } }
+    @Published var mode: UpdateMode { didSet { defaults.set(mode.rawValue, forKey: "updateMode"); if mode != oldValue { Log.shared.add(L("log.update_mode", ["mode": mode.title])) } } }
     @Published var interval: UpdateInterval {
         didSet {
             defaults.set(interval.rawValue, forKey: "updateInterval")
@@ -103,8 +103,8 @@ final class Updater: ObservableObject {
     func start() {
         guard let version = UpdateFiles.takeFailure() else { return }
         failed = version
-        stage = .failed("새 버전 \(version)으로 바꾸지 못했거나 켜지지 않아 쓰던 버전으로 되돌렸습니다.")
-        Log.shared.add("업데이트 되돌림: \(version)")
+        stage = .failed(L("update.rolled_back", ["version": version]))
+        Log.shared.add(L("log.update_restored", ["version": version]))
     }
 
     /// 1초에 한 번쯤 부른다. quiet: 지금 앱을 다시 켜도 방해되지 않는지.
@@ -134,7 +134,7 @@ final class Updater: ObservableObject {
         let known = [.latest, .none].contains(answer) || answer.version != nil
         if known { checkedAt = Date() }
         next = UpdateSchedule.next(after: Date(), interval, answered: known, chance: .random(in: 0...1))
-        Log.shared.add("\(asked ? "최신 버전 확인" : "업데이트 자동 확인"): \(answer.text)")
+        Log.shared.add("\(asked ? L("update.check_latest") : L("log.update_check")): \(answer.text)")
         if known, answer.version == nil { found = nil }
         guard let version = answer.version else { return }
         if asked { skipped = nil }
@@ -147,7 +147,7 @@ final class Updater: ObservableObject {
 
     func skip() {
         guard let found else { return }
-        Log.shared.add("업데이트 건너뜀: \(found)")
+        Log.shared.add(L("log.update_skip", ["version": found]))
         skipped = found
         self.found = nil
         stage = .idle
@@ -156,14 +156,14 @@ final class Updater: ObservableObject {
 
     func install(asked: Bool = true) {
         guard let version = found, let project = AboutInfo.current.project, !stage.isWorking, ready == nil else { return }
-        stage = .working("새 버전 \(version)을 내려받는 중…")
-        Log.shared.add("업데이트 내려받기: \(version)" + (asked ? "" : " (자동)"))
+        stage = .working(L("update.downloading", ["version": version]))
+        Log.shared.add(asked ? L("log.update_download", ["version": version]) : L("log.update_download_auto", ["version": version]))
         Installer.prepare(project: project, version: version) { [weak self] result in
             guard let self else { return }
             switch result {
             case .success(let update):
-                Log.shared.add("업데이트 확인됨: 서명과 버전이 맞음")
-                self.stage = .working(asked ? "앱을 다시 켭니다…" : "음악과 소리가 멈추면 앱을 다시 켭니다…")
+                Log.shared.add(L("log.update_verified"))
+                self.stage = .working(asked ? L("update.reopening") : L("update.reopening_later"))
                 self.ready = (update, asked)
             case .failure(let error):
                 self.fail(version, error.text)
@@ -174,10 +174,13 @@ final class Updater: ObservableObject {
     /// 실패한 버전은 저절로 다시 설치하지 않는다. 사용자가 누르면 다시 해 본다.
     func fail(_ version: String, _ why: String) {
         failed = version
-        stage = .failed("설치하지 못했습니다. \(why)")
-        Log.shared.add("업데이트 실패: \(version), \(why)")
+        stage = .failed(L("update.failed", ["reason": why]))
+        Log.shared.add(L("log.update_failed", ["version": version, "reason": why]))
         if noticed != version { noticed = version; onFound?(version) }
     }
+
+    /// 고르는 값만 처음으로 되돌린다.
+    func reset() { (mode, interval) = (.notify, .day) }
 
     var canInstall: Bool { Installer.canReplace }
 
@@ -196,17 +199,17 @@ struct UpdateOffer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let version = updater.found {
-                Label("새 버전 \(version)이 있습니다", systemImage: "arrow.down.circle.fill").font(.headline)
+                Label(L("update.found", ["version": version]), systemImage: "arrow.down.circle.fill").font(.headline)
                 HStack {
                     if updater.canInstall {
-                        Button("설치") { updater.install() }.buttonStyle(.borderedProminent).disabled(updater.stage.isWorking)
+                        Button(L("update.install")) { updater.install() }.buttonStyle(.borderedProminent).disabled(updater.stage.isWorking)
                     }
-                    Button("변경 내용 보기") { app.openRelease(version) }
-                    Button("이 버전 건너뛰기") { updater.skip() }.disabled(updater.stage.isWorking)
+                    Button(L("update.changes")) { app.openRelease(version) }
+                    Button(L("update.skip")) { updater.skip() }.disabled(updater.stage.isWorking)
                 }
                 .fixedSize()
                 if !updater.canInstall {
-                    Text("앱이 있는 폴더를 바꿀 수 없어 직접 설치해야 합니다. 변경 내용 페이지에서 내려받아 주세요.").font(.callout).foregroundStyle(.secondary)
+                    Text(L("update.by_hand")).font(.callout).foregroundStyle(.secondary)
                 }
             }
             if updater.stage != .idle {
@@ -228,30 +231,30 @@ struct UpdateSection: View {
     var body: some View {
         Section {
             if updater.found != nil || updater.stage != .idle { UpdateOffer(updater: updater, app: app) }
-            Picker("업데이트", selection: $updater.mode) {
+            Picker(L("update.title"), selection: $updater.mode) {
                 ForEach(UpdateMode.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             if updater.mode != .never {
-                Picker("확인 주기", selection: $updater.interval) {
+                Picker(L("update.interval"), selection: $updater.interval) {
                     ForEach(UpdateInterval.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
             }
             LabeledContent {
-                Button("지금 확인") { updater.check() }.disabled(updater.result == .checking || updater.stage.isWorking)
+                Button(L("update.check_now")) { updater.check() }.disabled(updater.result == .checking || updater.stage.isWorking)
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("마지막 확인: " + (updater.checkedAt.map { $0.formatted(.dateTime.locale(Locale(identifier: "ko_KR")).month().day().hour().minute()) } ?? "아직 없음"))
+                    Text(updater.checkedAt.map { L("update.last", ["time": $0.formatted(.dateTime.locale(Language.current.locale).month().day().hour().minute())]) } ?? L("update.last_never"))
                     if updater.result != .idle, updater.result.version == nil {
                         Text(updater.result.text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
         } header: {
-            Text("업데이트")
+            Text(L("update.title"))
         } footer: {
             Text(updater.mode == .install
-                 ? "음악과 다른 소리를 방해하지 않을 때 설치하고 앱을 다시 켭니다. 업데이트할 때마다 macOS가 소리 측정 권한을 풀기 때문에, 다시 허용하기 전까지 다른 앱 소리에 음악을 멈추지 못합니다."
-                 : "확인할 때 GitHub에 저장소 이름만 보냅니다. 업데이트를 설치하면 소리 측정 권한을 다시 허용해야 합니다.")
+                 ? L("update.install_about")
+                 : L("update.notify_about"))
         }
     }
 }

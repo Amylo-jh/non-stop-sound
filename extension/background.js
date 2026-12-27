@@ -1,8 +1,10 @@
 // Non-Stop Sound 앱이 1초마다 보내는 지시(want)를 YouTube Music 탭에 적용하고 상태를 돌려준다.
-// 다른 탭은 "소리가 나는지"만 본다. 주소나 내용은 읽을 권한이 없다.
+// 다른 탭은 "소리가 나는지"만 본다. 통화 사이트는 그 주소의 탭이 열려 있는지만 확인하고, 그 안에서 아무것도 실행하지 않는다.
+// 그 밖의 탭은 주소나 내용을 읽을 권한이 없다.
 // 멈춘 음악을 다시 틀지는 앱이 정한다. 여기서는 왜 멈췄는지만 알리고, 앱이 start를 보낸 때에만 한 번 튼다.
 const HOST = "local.nonstopsound";
 const MUSIC = "https://music.youtube.com/*";
+const CALLS = ["https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://app.zoom.us/*", "https://discord.com/*"];
 
 let port = null;
 const VERSION = chrome.runtime.getManifest().version;
@@ -56,7 +58,11 @@ async function apply() {
   const audible = await chrome.tabs.query({ audible: true });
   const others = audible.some((t) => !musicIds.has(t.id) && !t.mutedInfo?.muted);
 
-  const state = { others, open: false, hasSong: false, paused: true, blocked: false, title: "",
+  // 앱이 Spotify를 이어 틀 때는 음악 탭도 다른 소리다.
+  const musicSounds = music.some((t) => t.audible && !t.mutedInfo?.muted);
+  const call = (await chrome.tabs.query({ url: CALLS })).length > 0;
+
+  const state = { others, musicSounds, call, open: false, hasSong: false, paused: true, blocked: false, title: "",
     version: VERSION, stop: "unknown" };
   const tab = pick(music);
   if (!tab) return state;

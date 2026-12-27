@@ -2,17 +2,18 @@ import Foundation
 
 /// 창의 왼쪽 목록에 있는 화면들.
 enum Page: String, CaseIterable, Identifiable {
-    case playback, devices, sounds, status, log, general
+    case playback, devices, sounds, calls, status, log, general
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .playback: return "재생"
-        case .devices: return "기기"
-        case .sounds: return "앱 소리"
-        case .status: return "연결 및 권한"
-        case .log: return "로그"
-        case .general: return "일반"
+        case .playback: return L("page.playback")
+        case .devices: return L("page.devices")
+        case .sounds: return L("page.sounds")
+        case .calls: return L("page.calls")
+        case .status: return L("page.status")
+        case .log: return L("page.log")
+        case .general: return L("page.general")
         }
     }
 
@@ -21,6 +22,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .playback: return "play.circle"
         case .devices: return "headphones"
         case .sounds: return "speaker.wave.2"
+        case .calls: return "mic"
         case .status: return "checkmark.shield"
         case .log: return "doc.text"
         case .general: return "gearshape"
@@ -33,40 +35,47 @@ enum Activity: Equatable {
     case setup, off, paused(Date), waitingDevice(String?), waitingChrome
     case holding([String]), resuming, openMusic, pickSong, blocked, playing(String)
     case held(Hold.Reason)
+    case call([String]), callEnding(Date), waitingSpotify(SpotifyPlayer.Status)
 
     var text: String {
         switch self {
-        case .setup: return "설정을 마쳐 주세요"
-        case .off: return "자동 전환 꺼짐"
-        case .paused(let end): return "\(Power.clock(end))까지 자동 전환 꺼짐"
-        case .waitingDevice: return "지정한 기기를 기다리는 중"
-        case .waitingChrome: return "크롬 확장 프로그램 연결을 기다리는 중"
-        case .holding(let names): return "\(names.joined(separator: ", ")) 소리 재생 중"
-        case .resuming: return "곧 음악을 이어서 재생합니다"
-        case .openMusic: return "YouTube Music을 열어 주세요"
-        case .pickSong: return "YouTube Music에서 첫 곡을 골라 주세요"
-        case .blocked: return "YouTube Music 창을 한 번 클릭해 주세요"
+        case .setup: return L("activity.setup")
+        case .off: return L("activity.off")
+        case .paused(let end): return L("activity.paused", ["time": Power.clock(end)])
+        case .waitingDevice: return L("activity.device")
+        case .waitingChrome: return L("activity.chrome")
+        case .holding(let names): return L("activity.holding", ["apps": names.joined(separator: ", ")])
+        case .resuming: return L("activity.resuming")
+        case .openMusic: return L("activity.open_music", ["app": MusicApp.current.name])
+        case .pickSong: return L("activity.pick_song", ["app": MusicApp.current.name])
+        case .blocked: return L("activity.blocked")
         case .playing(let title): return "♪ " + title
         case .held(let reason): return reason.title
+        case .call(let names): return L("activity.call", ["apps": names.joined(separator: ", ")])
+        case .callEnding: return L("activity.call_ending")
+        case .waitingSpotify(let status): return status.text
         }
     }
 
     /// 왜 그런지 한 문장으로.
     var detail: String {
         switch self {
-        case .setup: return "기기를 고르고 시작하기를 누르면 동작합니다."
-        case .off: return "다시 켤 때까지 음악을 멈추거나 틀지 않습니다."
-        case .paused(let end): return "\(Power.clock(end))에 저절로 다시 켜집니다."
+        case .setup: return L("activity.setup_detail")
+        case .off: return L("activity.off_detail")
+        case .paused(let end): return L("activity.paused_detail", ["time": Power.clock(end)])
         case .waitingDevice(let output):
-            return output.map { "지금은 고르지 않은 기기(\($0))로 소리가 나갑니다." } ?? "지금 소리가 나가는 기기가 없습니다."
-        case .waitingChrome: return "크롬이 켜져 있으면 30초쯤 안에 연결됩니다."
-        case .holding(let names): return "\(names.joined(separator: ", ")) 소리가 그치면 음악을 이어서 재생합니다."
-        case .resuming: return "다른 소리가 그쳤는지 잠깐 확인하고 있습니다."
-        case .openMusic: return "크롬에 YouTube Music이 열려 있지 않습니다."
-        case .pickSong: return "한 곡을 재생하면 그다음부터 이어서 재생합니다."
-        case .blocked: return "크롬이 자동 재생을 막았습니다. 창을 한 번 클릭하면 풀립니다."
-        case .playing: return "음악 재생 중입니다. 다른 소리가 나면 멈춥니다."
-        case .held(let reason): return reason.why + ". YouTube Music에서 틀거나 '음악 다시 재생'을 누를 때까지 멈춰 둡니다."
+            return output.map { L("activity.device_detail", ["device": $0]) } ?? L("activity.no_device_detail")
+        case .waitingChrome: return L("activity.chrome_detail")
+        case .holding(let names): return L("activity.holding_detail", ["apps": names.joined(separator: ", ")])
+        case .resuming: return L("activity.resuming_detail")
+        case .openMusic: return L("activity.open_music_detail", ["app": MusicApp.current.name])
+        case .pickSong: return L("activity.pick_song_detail")
+        case .blocked: return L("activity.blocked_detail")
+        case .playing: return L("activity.playing_detail")
+        case .held(let reason): return L("activity.held_detail", ["reason": reason.why, "app": MusicApp.current.name])
+        case .call: return L("activity.call_detail")
+        case .callEnding(let end): return L("activity.call_ending_detail", ["count": MicHold.left(end, now: Date())])
+        case .waitingSpotify(let status): return status.advice
         }
     }
 
@@ -77,9 +86,12 @@ enum Activity: Equatable {
         case .holding, .resuming: return "speaker.wave.2"
         case .openMusic, .pickSong, .playing: return "music.note"
         case .held: return "pause.circle.fill"
+        case .call, .callEnding: return "mic.fill"
+        case .waitingSpotify: return "exclamationmark.triangle"
         }
     }
 
+    var inCall: Bool { switch self { case .call, .callEnding: return true; default: return false } }
     var hold: Hold.Reason? { if case .held(let reason) = self { return reason } else { return nil } }
 
     static let flash: TimeInterval = 5
@@ -112,9 +124,9 @@ struct SoundRow: Identifiable, Equatable {
     var running = true          // 앱이 켜져 있는지
 
     var text: String {
-        guard let reading else { return running ? "소리 없음" : "실행 중 아님" }
-        let sound = reading.measure == .tab ? "크롬 탭에서 소리 남" : reading.state
-        return blocking ? sound + " · 음악을 멈추게 함" : sound
+        guard let reading else { return running ? L("sounds.no_sound") : L("sounds.not_running") }
+        let sound = reading.measure == .tab ? L("sounds.tab_loud") : reading.state
+        return blocking ? L("sounds.blocking", ["state": sound]) : sound
     }
 
     var isLoud: Bool { reading?.isLoud ?? false }
@@ -183,6 +195,8 @@ final class ViewModel: ObservableObject {
     @Published var showDetails = false         // 앱별 세부 설정을 펼쳤는지
     @Published var overAbout = false           // 왼쪽 아래 정보 줄 위에 포인터가 있는지
     @Published var needsRestart = false
+    @Published var spotify: SpotifyPlayer.Status?     // Spotify를 골랐을 때만 값이 있다
+    @Published var microphone: [SoundSource] = []      // 음악을 멈추게 한, 마이크를 쓰는 앱
     @Published var login = false
     var pointerOverSounds = false
 }

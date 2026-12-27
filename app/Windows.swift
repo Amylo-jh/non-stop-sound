@@ -5,6 +5,7 @@ final class TextWindow: NSObject {
     let window: NSWindow
     private let body: LogText
     private let onButton: (() -> Void)?
+    private var button: NSButton?
 
     init(title: String, size: NSSize, font: NSFont, button: String? = nil, onButton: (() -> Void)? = nil) {
         body = LogText(font: font, inset: 10)
@@ -27,6 +28,7 @@ final class TextWindow: NSObject {
         ])
         if let button {
             let export = NSButton(title: button, target: self, action: #selector(press))
+            self.button = export
             export.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(export)
             NSLayoutConstraint.activate([
@@ -47,6 +49,12 @@ final class TextWindow: NSObject {
         body.show(content, atEnd: atEnd)
     }
 
+    /// 언어를 바꿨을 때.
+    func rename(_ title: String, button: String? = nil) {
+        window.title = title
+        if let button { self.button?.title = button }
+    }
+
     func append(_ line: String, dropping count: Int) {
         guard window.isVisible || window.isMiniaturized else { return }
         body.append(line, dropping: count)
@@ -56,12 +64,24 @@ final class TextWindow: NSObject {
 }
 
 /// 상태 화면에서 문제 옆에 두는 버튼.
-enum StatusFix: String {
-    case chrome = "크롬 받기", privacy = "설정 열기", restart = "다시 켜기", music = "YouTube Music 열기", devices = "기기 고르기", playback = "재생 화면"
+enum StatusFix {
+    case chrome, allow, privacy, automation, restart, music, devices, playback
+    var title: String {
+        switch self {
+        case .chrome: return L("status.get_chrome")
+        case .allow: return L("meter.allow")
+        case .privacy, .automation: return L("common.open_settings")
+        case .restart: return L("common.restart")
+        case .music: return L("common.open_app", ["app": MusicApp.current.name])
+        case .devices: return L("status.choose_device")
+        case .playback: return L("status.playback_page")
+        }
+    }
 }
 
 struct StatusLine: Identifiable, Equatable {
-    let id: String
+    var id: String { name }
+    let name: String
     let ok: Bool
     let value: String
     var advice: String? = nil
@@ -71,6 +91,7 @@ struct StatusLine: Identifiable, Equatable {
 /// 연결 및 권한 상태를 만드는 데 쓰는, 지금 실제로 확인한 값들.
 struct StatusFacts {
     var connected = false
+    var spotify: SpotifyPlayer.Status?  // Spotify를 골랐을 때만 값이 있다
     var outdated = false                // 크롬에서 예전 확장이 돌고 있는지
     var open = false
     var hasSong = false
@@ -81,65 +102,78 @@ struct StatusFacts {
     var setupDone = false
     var power = Power.on
     var needsRestart = false
+    var wrongList = false               // 이름이 비슷한 "화면 녹음" 권한만 허용했는지
     var updated = false                 // 업데이트하면서 권한이 풀렸는지
+    var canAsk = false                  // macOS가 아직 권한을 묻지 않았는지
     var hasChrome = true
     var readings: [Reading] = []        // 지금 출력을 열어 둔 앱들
 
     /// 왼쪽 목록에 경고를 붙일지. 직접 끄거나 다른 기기를 쓰는 것은 문제가 아니다.
-    var needsAttention: Bool { !connected || outdated || !granted || !open || !hasSong || blocked }
+    /// Spotify를 고르면 크롬 확장은 없어도 된다.
+    var needsAttention: Bool { spotify == nil && !connected || outdated || !granted || !open || !hasSong || blocked }
 
     var lines: [StatusLine] {
         var result: [StatusLine] = []
         result.append(connected
-            ? StatusLine(id: "크롬 확장 프로그램", ok: !outdated, value: outdated ? "연결됨, 새로고침 필요" : "연결됨",
+            ? StatusLine(name: L("status.extension"), ok: !outdated, value: outdated ? L("status.extension_old") : L("common.connected"),
                          advice: outdated ? ExtensionUpdate.steps : nil)
-            : !hasChrome ? StatusLine(id: "크롬 확장 프로그램", ok: false, value: "Google Chrome이 없음",
-                                      advice: "이 앱은 크롬에서 연 YouTube Music을 다룹니다. 크롬을 설치한 뒤 아래 순서대로 확장 프로그램을 추가해 주세요.", fixes: [.chrome])
-            : StatusLine(id: "크롬 확장 프로그램", ok: false, value: "연결 안 됨",
-                         advice: "크롬이 켜져 있는지 확인하고, 처음이면 아래 순서대로 추가해 주세요."))
-        let music = "YouTube Music"
-        if !connected {
-            result.append(StatusLine(id: music, ok: false, value: "확인할 수 없음", advice: "크롬 확장 프로그램이 연결되면 확인할 수 있습니다."))
+            : !hasChrome ? StatusLine(name: L("status.extension"), ok: false, value: L("status.no_chrome"),
+                                      advice: L("status.no_chrome_advice"), fixes: [.chrome])
+            : StatusLine(name: L("status.extension"), ok: false, value: L("common.not_connected"),
+                         advice: L("status.extension_advice")))
+        let music = MusicApp.current.name
+        if let spotify {
+            if !connected { result.removeAll() }
+            if spotify != .ready {
+                result.append(StatusLine(name: music, ok: false, value: spotify.text, advice: spotify.advice, fixes: spotify == .denied ? [.automation] : spotify == .closed ? [.music] : []))
+            } else if !hasSong {
+                result.append(StatusLine(name: music, ok: false, value: L("status.music_no_song"), advice: L("status.music_no_song_advice", ["app": music]), fixes: [.music]))
+            } else {
+                result.append(StatusLine(name: music, ok: true, value: L("status.music_ready")))
+            }
+        } else if !connected {
+            result.append(StatusLine(name: music, ok: false, value: L("status.music_unknown"), advice: L("status.music_unknown_advice")))
         } else if !open {
-            result.append(StatusLine(id: music, ok: false, value: "열려 있지 않음", advice: "YouTube Music을 열어 주세요.", fixes: [.music]))
+            result.append(StatusLine(name: music, ok: false, value: L("spotify.closed"), advice: L("status.music_open_advice"), fixes: [.music]))
         } else if !hasSong {
-            result.append(StatusLine(id: music, ok: false, value: "열려 있지만 고른 곡이 없음", advice: "YouTube Music에서 곡을 하나 재생해 주세요.", fixes: [.music]))
+            result.append(StatusLine(name: music, ok: false, value: L("status.music_no_song"), advice: L("status.music_no_song_advice", ["app": music]), fixes: [.music]))
         } else if blocked {
-            result.append(StatusLine(id: music, ok: false, value: "크롬이 자동 재생을 막음", advice: "YouTube Music 창을 한 번 클릭해 주세요.", fixes: [.music]))
+            result.append(StatusLine(name: music, ok: false, value: L("status.music_blocked"), advice: L("status.music_blocked_advice"), fixes: [.music]))
         } else {
-            result.append(StatusLine(id: music, ok: true, value: "열려 있고 곡이 준비됨"))
+            result.append(StatusLine(name: music, ok: true, value: L("status.music_ready")))
         }
-        if granted { result.append(StatusLine(id: "소리 측정 권한", ok: true, value: "허용됨")) }
+        if granted { result.append(StatusLine(name: L("meter.title"), ok: true, value: L("meter.granted"))) }
         else {
             // 없으면 앱이 하는 일의 절반이 멈추므로 맨 위에 둔다.
-            result.insert(StatusLine(id: "소리 측정 권한", ok: false, value: needsRestart ? "허용됨, 아직 적용 안 됨" : "허용되지 않음",
-                                     advice: needsRestart ? "앱을 다시 켜면 다른 앱 소리에도 음악을 멈춥니다."
-                                        : (updated ? "앱을 업데이트하면서 macOS가 권한을 풀었습니다. " : "") + "지금은 다른 앱에서 소리가 나도 음악을 멈추지 못하고, 민감도 설정도 쓰이지 않습니다. 시스템 설정의 '시스템 오디오 녹음'에서 Non-Stop Sound를 켠 뒤 다시 켜기를 눌러 주세요. 이미 켜져 있으면 껐다 켜 주세요.",
-                                     fixes: needsRestart ? [.restart] : [.privacy, .restart]), at: 0)
+            result.insert(StatusLine(name: L("meter.title"), ok: false, value: needsRestart ? L("meter.granted_waiting") : L("meter.missing"),
+                                     advice: needsRestart ? L("meter.restart_advice")
+                                        : [updated ? L("meter.lost_by_update") : nil, L("meter.without"),
+                                           wrongList ? MeterPermission.wrongList : MeterPermission.steps].compactMap { $0 }.joined(separator: " "),
+                                     fixes: needsRestart ? [.restart] : canAsk ? [.allow, .privacy] : [.privacy, .restart]), at: 0)
         }
         if let output {
             result.append(chosen
-                ? StatusLine(id: "출력 기기", ok: true, value: "\(output) (고른 기기)")
-                : StatusLine(id: "출력 기기", ok: false, value: "\(output) (고르지 않은 기기)",
-                             advice: "이 기기에서도 쓰려면 기기 화면에서 골라 주세요.", fixes: [.devices]))
+                ? StatusLine(name: L("status.output"), ok: true, value: L("status.output_chosen", ["device": output]))
+                : StatusLine(name: L("status.output"), ok: false, value: L("status.output_other", ["device": output]),
+                             advice: L("status.output_other_advice"), fixes: [.devices]))
         } else {
-            result.append(StatusLine(id: "출력 기기", ok: false, value: "없음", advice: "소리를 들을 기기를 연결해 주세요."))
+            result.append(StatusLine(name: L("status.output"), ok: false, value: L("common.none"), advice: L("status.output_none_advice")))
         }
-        let auto = "자동 전환"
+        let auto = L("playback.auto")
         if !setupDone {
-            result.append(StatusLine(id: auto, ok: false, value: "아직 시작하지 않음", advice: "시작하기를 눌러 주세요."))
+            result.append(StatusLine(name: auto, ok: false, value: L("status.not_started"), advice: L("status.not_started_advice")))
         } else {
             switch power {
-            case .on: result.append(StatusLine(id: auto, ok: true, value: "켜짐"))
-            case .off: result.append(StatusLine(id: auto, ok: false, value: "꺼짐", advice: "쓰려면 자동 전환을 켜 주세요.", fixes: [.playback]))
+            case .on: result.append(StatusLine(name: auto, ok: true, value: L("status.auto_on")))
+            case .off: result.append(StatusLine(name: auto, ok: false, value: L("status.auto_off"), advice: L("status.auto_off_advice"), fixes: [.playback]))
             case .paused(let end):
-                result.append(StatusLine(id: auto, ok: false, value: "\(Power.clock(end))까지 꺼짐", advice: "바로 쓰려면 지금 다시 켜기를 눌러 주세요.", fixes: [.playback]))
+                result.append(StatusLine(name: auto, ok: false, value: L("status.auto_paused", ["time": Power.clock(end)]), advice: L("status.auto_paused_advice"), fixes: [.playback]))
             }
         }
         for r in readings where r.measure != .tab {
-            if case .failed = r.measure { result.append(StatusLine(id: "출력을 열어 둔 앱: \(r.name)", ok: false, value: r.text)) }
-            else if r.measure == .waiting { result.append(StatusLine(id: "출력을 열어 둔 앱: \(r.name)", ok: true, value: r.text)) }
-            else { result.append(StatusLine(id: "출력을 열어 둔 앱: \(r.name)", ok: true, value: "\(r.state), 기준 \(Sensitivity.text(r.level)) 이상")) }
+            if case .failed = r.measure { result.append(StatusLine(name: L("status.open_app", ["app": r.name]), ok: false, value: r.text)) }
+            else if r.measure == .waiting { result.append(StatusLine(name: L("status.open_app", ["app": r.name]), ok: true, value: r.text)) }
+            else { result.append(StatusLine(name: L("status.open_app", ["app": r.name]), ok: true, value: L("status.open_app_state", ["state": r.state, "level": Sensitivity.text(r.level)]))) }
         }
         return result
     }
@@ -158,7 +192,7 @@ struct StatusFacts {
         var old = good
         old.outdated = true
         check(old.needsAttention && old.lines[0].advice?.contains("chrome://extensions") == true && old.lines[1].ok, "예전 확장이면 새로고침 방법을 알려 준다")
-        check(bad.lines[0].id == "소리 측정 권한" && bad.lines[0].fixes == [.privacy, .restart], "권한이 없으면 맨 위에 두고 여는 버튼과 다시 켜는 버튼을 보인다")
+        check(bad.lines[0].name == "소리 측정 권한" && bad.lines[0].fixes == [.privacy, .restart], "권한이 없으면 맨 위에 두고 여는 버튼과 다시 켜는 버튼을 보인다")
         var allowed = good
         allowed.granted = false
         allowed.needsRestart = true
@@ -168,6 +202,14 @@ struct StatusFacts {
         updated.hasChrome = false
         check(updated.lines[0].advice?.hasPrefix("앱을 업데이트하면서") == true && updated.lines[1].fixes == [.chrome], "업데이트로 풀린 것과 크롬이 없는 것을 알려 준다")
         check(bad.lines[2].value == "확인할 수 없음", "연결되지 않으면 음악 상태를 추측하지 않는다")
+        var wrong = bad
+        (wrong.wrongList, wrong.canAsk) = (true, true)
+        check(wrong.lines[0].advice?.contains(MeterPermission.wrongList) == true && wrong.lines[0].fixes == [.allow, .privacy], "비슷한 이름의 다른 권한만 허용한 것을 알려 준다")
+        var spotify = good
+        (spotify.spotify, spotify.connected) = (.denied, false)
+        check(spotify.lines.count == 4 && spotify.lines[0].fixes == [.automation], "Spotify를 고르면 크롬 확장이 없어도 된다")
+        spotify.spotify = .ready
+        check(!spotify.needsAttention, "Spotify만 준비되면 경고하지 않는다")
         return ok
     }
 }

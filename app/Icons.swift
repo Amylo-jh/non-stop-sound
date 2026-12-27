@@ -3,20 +3,34 @@ import AppKit
 /// 고를 수 있는 앱 아이콘. 그림을 icons 폴더에 넣고 여기에 한 줄을 더하면 늘어난다. 맨 앞이 기본값이다.
 struct AppIcon: Identifiable, Equatable {
     let file: String
-    let name: String
     var id: String { file }
+    var name: String {
+        switch file {
+        case "1-cat.png": return L("icon.cat")
+        case "5-puppy.png": return L("icon.puppy")
+        case "6-hamster.png": return L("icon.hamster")
+        case "7-bunny.png": return L("icon.bunny")
+        case "8-bear.png": return L("icon.bear")
+        case "9-panda.png": return L("icon.panda")
+        case "10-fox.png": return L("icon.fox")
+        case "2-sunset-lp.png": return L("icon.sunset")
+        case "3-infinity.png": return L("icon.infinity")
+        case "4-moon.png": return L("icon.moon")
+        default: return file
+        }
+    }
 
     static let all = [
-        AppIcon(file: "1-cat.png", name: "헤드폰 낀 고양이"),
-        AppIcon(file: "5-puppy.png", name: "헤드폰 낀 강아지"),
-        AppIcon(file: "6-hamster.png", name: "헤드폰 낀 햄스터"),
-        AppIcon(file: "7-bunny.png", name: "헤드폰 낀 토끼"),
-        AppIcon(file: "8-bear.png", name: "헤드폰 낀 곰"),
-        AppIcon(file: "9-panda.png", name: "헤드폰 낀 판다"),
-        AppIcon(file: "10-fox.png", name: "헤드폰 낀 여우"),
-        AppIcon(file: "2-sunset-lp.png", name: "노을 LP"),
-        AppIcon(file: "3-infinity.png", name: "네온 무한대"),
-        AppIcon(file: "4-moon.png", name: "헤드폰 낀 달"),
+        AppIcon(file: "1-cat.png"),
+        AppIcon(file: "5-puppy.png"),
+        AppIcon(file: "6-hamster.png"),
+        AppIcon(file: "7-bunny.png"),
+        AppIcon(file: "8-bear.png"),
+        AppIcon(file: "9-panda.png"),
+        AppIcon(file: "10-fox.png"),
+        AppIcon(file: "2-sunset-lp.png"),
+        AppIcon(file: "3-infinity.png"),
+        AppIcon(file: "4-moon.png"),
     ]
 
     /// 그림이 실제로 들어 있는 아이콘만. 켤 때 한 번 읽는다.

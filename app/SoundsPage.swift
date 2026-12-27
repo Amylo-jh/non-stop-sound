@@ -10,41 +10,41 @@ struct SoundsPage: View {
         if !settings.meterGranted {
             Section {
                 LabeledContent {
-                    if !model.needsRestart { Button("설정 열기") { app.openPrivacy() } }
+                    if !model.needsRestart { Button(L("common.open_settings")) { app.openPrivacy() } }
                 } label: {
                     Label(model.needsRestart
-                        ? "소리 측정이 허용됐습니다. 앱을 종료하고 다시 켜면 적용됩니다."
-                        : "소리 측정이 허용되지 않아 다른 앱 소리에 반응하지 못합니다. 시스템 오디오 녹음을 허용한 뒤 앱을 다시 켜 주세요.",
+                        ? L("meter.banner_restart")
+                        : L("meter.banner"),
                           systemImage: "exclamationmark.triangle")
                         .foregroundStyle(Color.orange).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         Section {
-            SensitivitySlider(name: "소리 민감도", level: settings.sensitivity.main) { settings.sensitivity.set($0) }
+            SensitivitySlider(name: L("sounds.sensitivity"), level: settings.sensitivity.main) { settings.sensitivity.set($0) }
             HStack {
                 PreviewButton(app: app, id: nil, failed: settings.failedTone == AppDelegate.previewTone)
                 Spacer()
-                Button("기본값으로") { settings.sensitivity.set(Sensitivity.base) }
+                Button(L("common.default")) { settings.sensitivity.set(Sensitivity.base) }
                     .disabled(settings.sensitivity.main == Sensitivity.base)
             }
         } header: {
-            Text("소리 민감도")
+            Text(L("sounds.sensitivity"))
         } footer: {
-            Text("다른 앱 소리가 이보다 크면 반응합니다. 예시는 반응하는 가장 작은 소리입니다. 맥의 음량에 따라 다르게 들리고, 민감하게 두면 거의 들리지 않을 수 있습니다.")
+            Text(L("sounds.sensitivity_about"))
         }
-        Section("지금 소리 나는 앱") {
+        Section(L("sounds.now")) {
             if !model.listening {
-                Text("자동 전환이 동작할 때만 확인합니다.").foregroundStyle(.secondary)
+                Text(L("sounds.now_asleep")).foregroundStyle(.secondary)
             } else if model.order.sounding.isEmpty {
-                Text("없음").foregroundStyle(.secondary)
+                Text(L("common.none")).foregroundStyle(.secondary)
             }
             ForEach(model.order.sounding, id: \.self) { id in
                 if let row = model.rows[id] { SoundTitle(row: row) }
             }
         }
         Section {
-            DisclosureRow(title: "앱별 세부 설정", open: $model.showDetails, hovered: $model.overDetails)
+            DisclosureRow(title: L("sounds.details"), open: $model.showDetails, hovered: $model.overDetails)
             if model.showDetails {
                 ForEach(model.details.sounding + model.details.others, id: \.self) { id in
                     if let row = model.rows[id] { AppDetail(settings: settings, row: row, app: app) }
@@ -52,7 +52,7 @@ struct SoundsPage: View {
             }
         } footer: {
             if model.showDetails {
-                Text("소리가 정한 크기보다 크고, 고른 시간 이상 이어질 때만 음악을 멈춥니다. 소리를 낸 앱은 자동으로 목록에 추가됩니다.")
+                Text(L("sounds.details_about"))
             }
         }
     }
@@ -65,7 +65,7 @@ private struct DisclosureRow: View {
     @Binding var hovered: Bool
 
     var body: some View {
-        WideButton(label: title, value: open ? "펼쳐짐" : "접힘", hovered: $hovered) {
+        WideButton(label: title, value: open ? L("sounds.opened") : L("sounds.folded"), hovered: $hovered) {
             withAnimation(.easeOut(duration: 0.15)) { open.toggle() }
         } content: {
             Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
@@ -102,26 +102,26 @@ private struct AppDetail: View {
             HStack {
                 SoundTitle(row: row)
                 Spacer()
-                Picker("\(row.name) 규칙", selection: Binding(get: { settings.delay(row.id) }, set: { settings.setRule(row.id, $0) })) {
-                    ForEach(Settings.delays, id: \.0) { Text($0.1).tag($0.0) }
+                Picker(L("sounds.rule_for", ["app": row.name]), selection: Binding(get: { settings.delay(row.id) }, set: { settings.setRule(row.id, $0) })) {
+                    ForEach(Settings.delays, id: \.self) { Text(Settings.delayText($0)).tag($0) }
                 }
                 .labelsHidden().frame(width: 110)
             }
             if row.id == Switcher.chrome {
-                note("크롬 탭은 소리가 나는지만 알 수 있어 민감도를 적용하지 않습니다.")
+                note(L("sounds.tab_about"))
             } else if settings.delay(row.id) == Settings.ignore {
-                note("무시하는 앱입니다. 소리가 나도 음악을 멈추지 않습니다.")
+                note(L("sounds.ignored_about"))
             } else {
                 LevelBar(level: row.level, mark: Sensitivity.position(level), loud: row.isLoud)
-                SensitivitySlider(name: "\(row.name) 민감도", level: level) { settings.sensitivity.set($0, for: row.id) }
+                SensitivitySlider(name: L("sounds.sensitivity_for", ["app": row.name]), level: level) { settings.sensitivity.set($0, for: row.id) }
                 HStack {
                     PreviewButton(app: app, id: row.id, failed: settings.failedTone == AppDelegate.previewTone + row.id)
                     Spacer()
                     if own == nil {
-                        Text("기본값을 따르는 중").font(.caption).foregroundStyle(.secondary)
+                        Text(L("sounds.follows")).font(.caption).foregroundStyle(.secondary)
                     } else {
-                        Button("기본값 따르기") { settings.sensitivity.set(nil, for: row.id) }
-                            .accessibilityLabel("\(row.name) 기본값 따르기")
+                        Button(L("sounds.follow")) { settings.sensitivity.set(nil, for: row.id) }
+                            .accessibilityLabel(L("sounds.follow_for", ["app": row.name]))
                     }
                 }
             }
@@ -165,13 +165,13 @@ private struct SensitivitySlider: View {
             Slider(value: Binding(get: { level }, set: { set($0) }), in: Sensitivity.range)
                 .labelsHidden()
                 .accessibilityLabel(name)
-                .accessibilityValue("\(Sensitivity.text(level)) 이상")
+                .accessibilityValue(L("common.at_least", ["level": Sensitivity.text(level)]))
             HStack {
-                Text("작은 소리에도 반응")
+                Text(L("sounds.quiet_side"))
                 Spacer()
                 Text(Sensitivity.text(level)).monospacedDigit()
                 Spacer()
-                Text("큰 소리에만 반응")
+                Text(L("sounds.loud_side"))
             }
             .font(.caption).foregroundStyle(.secondary)
         }
@@ -185,9 +185,9 @@ private struct PreviewButton: View {
 
     var body: some View {
         HStack {
-            Button("예시 듣기") { app.playPreview(id) }
-                .accessibilityLabel(id == nil ? "예시 듣기" : "이 앱의 예시 듣기")
-            if failed { Text("재생 실패").font(.caption).foregroundStyle(.red) }
+            Button(L("sounds.example")) { app.playPreview(id) }
+                .accessibilityLabel(id == nil ? L("sounds.example") : L("sounds.example_app"))
+            if failed { Text(L("common.tone_failed")).font(.caption).foregroundStyle(.red) }
         }
     }
 }

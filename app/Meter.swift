@@ -6,14 +6,14 @@ import Foundation
 
 /// 소리 크기를 사람이 읽는 말로. 1.0이 낼 수 있는 가장 큰 소리(0 dB)다.
 func decibels(_ peak: Float) -> String {
-    peak < 0.00001 ? "무음" : "\(Int((20 * log10(peak)).rounded())) dB"
+    peak < 0.00001 ? L("sounds.silence") : "\(Int((20 * log10(peak)).rounded())) dB"
 }
 
 /// 측정 준비가 어느 단계에서 왜 실패했는지.
 struct MeterFailure: Error, Equatable {
     let step: String
     let status: OSStatus
-    var text: String { "\(step) 실패 (OSStatus \(status))" }
+    var text: String { L("sounds.step_failed", ["step": step, "code": status]) }
 }
 
 /// 한 프로세스의 출력 크기만 잰다. 소리는 저장하지도 내보내지도 않는다.
@@ -40,7 +40,7 @@ final class Meter {
         description.uuid = UUID()
         description.isPrivate = true
         description.muteBehavior = .unmuted
-        try Self.check(AudioHardwareCreateProcessTap(description, &tap), "탭 만들기")
+        try Self.check(AudioHardwareCreateProcessTap(description, &tap), L("sounds.step_tap"))
 
         let config: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Non-Stop Sound Meter",
@@ -50,7 +50,7 @@ final class Meter {
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString,
                                                kAudioSubTapDriftCompensationKey: true]],
         ]
-        try Self.check(AudioHardwareCreateAggregateDevice(config as CFDictionary, &aggregate), "측정 기기 만들기")
+        try Self.check(AudioHardwareCreateAggregateDevice(config as CFDictionary, &aggregate), L("sounds.step_device"))
 
         let level = self.level
         try Self.check(AudioDeviceCreateIOProcIDWithBlock(&proc, aggregate, nil) { _, input, _, _, _ in
@@ -61,8 +61,8 @@ final class Meter {
                             vDSP_Length(Int(buffer.mDataByteSize) / MemoryLayout<Float>.size))
                 level.add(peak)
             }
-        }, "측정 연결")
-        try Self.check(AudioDeviceStart(aggregate, proc), "측정 시작")
+        }, L("sounds.step_connect"))
+        try Self.check(AudioDeviceStart(aggregate, proc), L("sounds.step_start"))
     }
 
     private static func check(_ status: OSStatus, _ step: String) throws {
@@ -105,15 +105,26 @@ enum MeterPermission: Int32 {
 
     var text: String {
         switch self {
-        case .granted: return "허용됨"
-        case .denied: return Self.needsRestart ? "허용됨, 앱을 다시 켜면 적용됨" : "거부됨"
-        case .unknown: return Self.needsRestart ? "허용됨, 앱을 다시 켜면 적용됨" : "아직 허용되지 않음"
+        case .granted: return L("meter.granted")
+        case .denied: return Self.needsRestart ? L("meter.granted_restart") : L("meter.denied")
+        case .unknown: return Self.needsRestart ? L("meter.granted_restart") : L("meter.unknown")
         }
     }
 
+    /// "화면 및 시스템 오디오 녹음"은 이름이 비슷하지만 다른 권한이라, 그것만 켜면 소리를 잴 수 없다.
+    static var onlyScreen: Bool { !isGranted && CGPreflightScreenCaptureAccess() }
+    static var steps: String { L("meter.steps") }
+    static var wrongList: String { L("meter.wrong_list") }
+
+    /// macOS가 허용할지 묻게 한다. 이미 답한 적이 있으면 묻지 않는다.
+    static func prompt() {
+        guard let process = Audio.anyProcess() else { return }
+        DispatchQueue.global().async { _ = try? Meter(process: process) }
+    }
+
     /// 허용되지 않은 동안, 실행 파일을 짧게 한 번 더 띄워 지금의 답을 확인한다.
-    static func refresh() {
-        guard !isGranted, !needsRestart, !checking, Date().timeIntervalSince(checkedAt) > 30, let path = Bundle.main.executablePath else { return }
+    static func refresh(every seconds: TimeInterval = 30) {
+        guard !isGranted, !needsRestart, !checking, Date().timeIntervalSince(checkedAt) > seconds, let path = Bundle.main.executablePath else { return }
         checking = true
         checkedAt = Date()
         let process = Process()
@@ -173,17 +184,17 @@ struct Reading: Equatable {
     var text: String {
         switch measure {
         case .peak(let peak): return decibels(peak)
-        case .tab: return "크롬 탭"
-        case .failed(let reason): return "측정 못 함: \(reason)"
-        case .waiting: return "측정 준비 중"
+        case .tab: return L("sounds.tab")
+        case .failed(let reason): return L("sounds.failed", ["reason": reason])
+        case .waiting: return L("sounds.waiting")
         }
     }
 
     /// 크기를 잰 앱의 지금 상태.
     var state: String {
         guard case .peak(let peak) = measure else { return text }
-        if isLoud { return "소리 남 (\(text))" }
-        return peak >= Sensitivity.peak(Sensitivity.range.lowerBound) ? "기준보다 작은 소리 (\(text))" : "조용함"
+        if isLoud { return L("sounds.loud", ["level": text]) }
+        return peak >= Sensitivity.peak(Sensitivity.range.lowerBound) ? L("sounds.too_quiet", ["level": text]) : L("sounds.quiet")
     }
 
     /// 한 앱의 프로세스가 여럿이면 가장 큰 소리를 그 앱의 소리로 본다. 하나라도 쟀으면 잰 값을 쓴다.
@@ -234,7 +245,7 @@ final class Listener {
                 asked = true
                 Self.queue.async { _ = try? Meter(process: id) }
             }
-            return Reading.merged(running.values.map { Reading(id: $0.id, name: $0.name, measure: .failed("소리 측정 권한 없음")) })
+            return Reading.merged(running.values.map { Reading(id: $0.id, name: $0.name, measure: .failed(L("sounds.no_permission"))) })
         }
         meters = meters.filter { running[$0.key] != nil }
         failed = failed.filter { running[$0.key] != nil && Date().timeIntervalSince($0.value.at) < 30 }
@@ -251,14 +262,14 @@ final class Listener {
     private func prepare(_ id: AudioObjectID) {
         pending.insert(id)
         let started = round
-        Self.queue.async {
+        Self.queue.async { [weak self] in
             let result = Result { try Meter(process: id) }
-            DispatchQueue.main.async { [weak self] in
+            DispatchQueue.main.async {
                 guard let self, self.round == started else { return }
                 self.pending.remove(id)
                 switch result {
                 case .success(let meter): self.meters[id] = meter
-                case .failure(let error): self.failed[id] = (error as? MeterFailure ?? MeterFailure(step: "측정", status: -1), Date())
+                case .failure(let error): self.failed[id] = (error as? MeterFailure ?? MeterFailure(step: L("sounds.step_other"), status: -1), Date())
                 }
             }
         }

@@ -106,7 +106,7 @@ final class Log: ObservableObject {
             if problem != nil { problem = nil }
         } catch {
             failedAt = Date()
-            problem = "이 폴더에 저장할 수 없습니다. 로그는 메모리에만 남습니다."
+            problem = L("log_page.cannot_save")
         }
     }
 

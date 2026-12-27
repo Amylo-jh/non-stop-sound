@@ -65,14 +65,14 @@ enum Installer {
         DispatchQueue.global(qos: .utility).async {
             let result = Result { () throws -> PreparedUpdate in
                 guard let archiveURL = address(project, version, file(version)), let signatureURL = address(project, version, file(version) + ".sig") else {
-                    throw UpdateError("받을 주소를 만들지 못했습니다.")
+                    throw UpdateError(L("update.error_address"))
                 }
                 let signature = try Download.get(signatureURL, limit: 1000, timeout: 30)
                 let archive = try Download.get(archiveURL, limit: limit, timeout: 300)
-                guard isSigned(archive, signature) else { throw UpdateError("내려받은 파일의 서명이 맞지 않습니다.") }
+                guard isSigned(archive, signature) else { throw UpdateError(L("update.error_signature")) }
                 // 한 번에 바꿀 수 있게 앱과 같은 디스크에 만든다. 이 폴더는 사용자 본인만 열 수 있다.
                 guard let folder = try? FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true) else {
-                    throw UpdateError("임시 폴더를 만들지 못했습니다.")
+                    throw UpdateError(L("update.error_folder"))
                 }
                 do { return PreparedUpdate(version: version, app: try unpack(archive, into: folder, version: version), folder: folder) }
                 catch { try? FileManager.default.removeItem(at: folder); throw error }
@@ -84,7 +84,7 @@ enum Installer {
     static func unpack(_ archive: Data, into folder: URL, version: String) throws -> URL {
         let zip = folder.appendingPathComponent("update.zip"), out = folder.appendingPathComponent("new")
         try archive.write(to: zip)
-        let broken = UpdateError("내려받은 파일의 내용이 올바르지 않습니다.")
+        let broken = UpdateError(L("update.error_content"))
         guard let names = run("/usr/bin/zipinfo", ["-1", zip.path]), let entries = run("/usr/bin/zipinfo", ["-s", zip.path]),
               isSafe(names: lines(names), entries: lines(entries)) else { throw broken }
         guard run("/usr/bin/ditto", ["-x", "-k", zip.path, out.path]) != nil else { throw broken }
@@ -98,18 +98,18 @@ enum Installer {
     static func check(_ app: URL, version: String) throws {
         guard let data = try? Data(contentsOf: app.appendingPathComponent("Contents/Info.plist")),
               let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-              info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier else { throw UpdateError("다른 앱이 들어 있습니다.") }
+              info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier else { throw UpdateError(L("update.error_other_app")) }
         let inside = info["CFBundleShortVersionString"] as? String ?? ""
-        guard inside == version, ReleaseCheck.isNewer(inside, than: AppDelegate.version) else { throw UpdateError("지금 쓰는 것보다 새로운 버전이 아닙니다.") }
+        guard inside == version, ReleaseCheck.isNewer(inside, than: AppDelegate.version) else { throw UpdateError(L("update.error_not_newer")) }
         let needs = (info["LSMinimumSystemVersion"] as? String).flatMap(ReleaseCheck.numbers) ?? [0]
         let system = ProcessInfo.processInfo.operatingSystemVersion
         guard !ReleaseCheck.isNewer(needs, than: [system.majorVersion, system.minorVersion, system.patchVersion]) else {
-            throw UpdateError("새 버전은 macOS \(needs.map(String.init).joined(separator: ".")) 이상에서만 쓸 수 있습니다.")
+            throw UpdateError(L("update.error_macos", ["version": needs.map(String.init).joined(separator: ".")]))
         }
         var code: SecStaticCode?
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
-              SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess else { throw UpdateError("새 앱이 손상됐습니다.") }
+              SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess else { throw UpdateError(L("update.error_damaged")) }
     }
 
     private static func lines(_ data: Data) -> [String] { String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init) }
@@ -245,18 +245,18 @@ private final class Download: NSObject, URLSessionDataDelegate {
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if status != 200 { problem = UpdateError(status == 404 ? "받을 파일이 아직 없습니다." : "GitHub에서 받지 못했습니다 (\(status)).") }
-        else if response.expectedContentLength > Int64(limit) { problem = UpdateError("받을 파일이 너무 큽니다.") }
+        if status != 200 { problem = UpdateError(status == 404 ? L("update.error_no_file") : L("update.error_status", ["code": status])) }
+        else if response.expectedContentLength > Int64(limit) { problem = UpdateError(L("update.error_too_big")) }
         completionHandler(problem == nil ? .allow : .cancel)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive part: Data) {
         data.append(part)
-        if data.count > limit { problem = UpdateError("받을 파일이 너무 큽니다."); dataTask.cancel() }
+        if data.count > limit { problem = UpdateError(L("update.error_too_big")); dataTask.cancel() }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if problem == nil, error != nil { problem = UpdateError("내려받다가 연결이 끊겼습니다.") }
+        if problem == nil, error != nil { problem = UpdateError(L("update.error_lost")) }
         done.signal()
     }
 }

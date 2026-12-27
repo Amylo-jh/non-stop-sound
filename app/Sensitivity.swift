@@ -37,9 +37,10 @@ struct Sensitivity: Equatable {
     /// 바뀐 기준을 로그 줄로 만든다.
     func changes(from old: Sensitivity, names: [String: String]) -> [String] {
         var lines: [String] = []
-        if main != old.main { lines.append("소리 민감도: \(Self.text(old.main)) -> \(Self.text(main)) 이상") }
+        if main != old.main { lines.append(L("log.sensitivity", ["old": Self.text(old.main), "new": Self.text(main)])) }
         for id in Set(apps.keys).union(old.apps.keys).sorted() where apps[id] != old.apps[id] {
-            lines.append("앱별 민감도: \(names[id] ?? id) " + (apps[id].map { Self.text($0) + " 이상" } ?? "기본값 따름 (\(Self.text(main)) 이상)"))
+            let name = names[id] ?? id
+            lines.append(apps[id].map { L("log.sensitivity_app", ["app": name, "level": Self.text($0)]) } ?? L("log.sensitivity_app_default", ["app": name, "level": Self.text(main)]))
         }
         return lines
     }

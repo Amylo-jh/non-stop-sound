@@ -6,7 +6,7 @@ struct RGB: Equatable {
 
     /// 기본값은 밝은 메뉴 막대와 어두운 메뉴 막대에서 모두 눈에 띄는 분홍이다.
     static let base = "#FF3D7F"
-    static let presets = [("분홍", base), ("주황", "#FF8A00"), ("노랑", "#FFD60A"), ("초록", "#30D158"), ("파랑", "#0A84FF"), ("보라", "#A259FF")]
+    static var presets: [(String, String)] { [(L("playback.pink"), base), (L("playback.orange"), "#FF8A00"), (L("playback.yellow"), "#FFD60A"), (L("playback.green"), "#30D158"), (L("playback.blue"), "#0A84FF"), (L("playback.purple"), "#A259FF")] }
     static let black = RGB(r: 0, g: 0, b: 0), white = RGB(r: 1, g: 1, b: 1)
 
     init(r: Double, g: Double, b: Double) { (self.r, self.g, self.b) = (r, g, b) }
@@ -126,6 +126,28 @@ final class NoticePlayer {
     func stop() {
         timer?.invalidate()
         timer = nil
+    }
+
+    /// 남은 초를 세는 그림. 숫자가 바뀌어도 너비가 그대로다. 색이 없으면 메뉴 막대에 맞춰 macOS가 색을 입힌다.
+    static func countdown(_ left: Int, from total: Int, color: RGB?) -> NSImage {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .medium)
+        func label(_ n: Int, _ color: NSColor) -> NSAttributedString { NSAttributedString(string: L("notice.countdown", ["number": n]), attributes: [.font: font, .foregroundColor: color]) }
+        let text = color?.text.color ?? .black, words = label(left, text)
+        let widest = label(max(left, total), text).size().width
+        let symbol = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .regular).applying(.init(paletteColors: [text])))
+        let mark = symbol?.size ?? .zero, size = NSSize(width: ceil(8 + mark.width + 5 + widest + 8), height: 20)
+        let image = NSImage(size: size, flipped: false) { bounds in
+            if let color {
+                color.color.setFill()
+                NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
+            }
+            symbol?.draw(in: NSRect(x: 8, y: (size.height - mark.height) / 2, width: mark.width, height: mark.height))
+            words.draw(at: NSPoint(x: size.width - 8 - words.size().width, y: (size.height - words.size().height) / 2))
+            return true
+        }
+        image.isTemplate = color == nil
+        return image
     }
 
     static func image(icon: String, title: String, color: RGB, level: Double, alpha: Double) -> NSImage {

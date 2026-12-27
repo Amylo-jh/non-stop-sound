@@ -71,8 +71,8 @@ final class LogPreview: NSView {
     static let limit = 300
     private let log: Log
     private let body = LogText(font: .monospacedSystemFont(ofSize: 11, weight: .regular), inset: 6)
-    private let empty = NSTextField(labelWithString: "아직 기록이 없습니다")
-    private let back = NSButton(title: "맨 아래로", target: nil, action: nil)
+    private let empty = NSTextField(labelWithString: L("log_page.empty"))
+    private let back = NSButton(title: L("log_page.to_bottom"), target: nil, action: nil)
     private var count = 0
     private var stale = true
 
@@ -84,7 +84,7 @@ final class LogPreview: NSView {
         self.log = log
         super.init(frame: .zero)
         body.scroll.borderType = .noBorder
-        body.text.setAccessibilityLabel("최근 기록")
+        body.text.setAccessibilityLabel(L("log_page.recent"))
         empty.textColor = .secondaryLabelColor
         back.image = NSImage(systemSymbolName: "arrow.down", accessibilityDescription: nil)
         back.imagePosition = .imageLeading

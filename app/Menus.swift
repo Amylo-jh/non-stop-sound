@@ -61,22 +61,22 @@ extension AppDelegate {
         var items: [NSMenuItem] = [.label(stateText)]
         if settings.setupDone && !settings.meterGranted {
             items.append(MeterPermission.needsRestart
-                ? ActionItem("⚠️ 소리 측정이 허용됐습니다. 앱 다시 켜기") { [weak self] in self?.restart() }
-                : ActionItem("⚠️ 다른 앱 소리를 감지하려면 소리 측정 허용하기…") { [weak self] in self?.openPrivacy() })
+                ? ActionItem(L("meter.menu_restart")) { [weak self] in self?.restart() }
+                : ActionItem(L("meter.menu_allow")) { [weak self] in self?.openPrivacy() })
         }
         if let version = updater.found {
-            var choices = [ActionItem("변경 내용 보기") { [weak self] in self?.openRelease(version) },
-                           ActionItem("이 버전 건너뛰기", usable: !updater.stage.isWorking) { [weak self] in self?.updater.skip() }]
-            if updater.canInstall { choices.insert(ActionItem("설치", usable: !updater.stage.isWorking) { [weak self] in self?.updater.install() }, at: 0) }
-            items.append(.submenu("새 버전 \(version)", choices))
+            var choices = [ActionItem(L("update.changes")) { [weak self] in self?.openRelease(version) },
+                           ActionItem(L("update.skip"), usable: !updater.stage.isWorking) { [weak self] in self?.updater.skip() }]
+            if updater.canInstall { choices.insert(ActionItem(L("update.install"), usable: !updater.stage.isWorking) { [weak self] in self?.updater.install() }, at: 0) }
+            items.append(.submenu(L("notice.version", ["version": version]), choices))
         }
         items.append(.separator())
         items += playbackItems()
         items.append(.separator())
-        items.append(ActionItem("설정…") { [weak self] in self?.openSettings() })
+        items.append(ActionItem(L("menu.settings")) { [weak self] in self?.openSettings() })
         items.append(loginItem())
         items.append(.separator())
-        items.append(ActionItem("종료", key: "q") { [weak self] in self?.quit() })
+        items.append(ActionItem(L("common.quit"), key: "q") { [weak self] in self?.quit() })
         return items
     }
 
@@ -86,13 +86,13 @@ extension AppDelegate {
         let power = settings.power(at: Date())
         var items: [NSMenuItem] = []
         if let hold = activityNow.hold {
-            items += [.label(hold.why), ActionItem("음악 다시 재생") { [weak self] in self?.replay() }, .separator()]
+            items += [.label(hold.why), ActionItem(L("common.replay")) { [weak self] in self?.replay() }, .separator()]
         }
         items += [
-            ActionItem("자동 전환", on: power.isOn) { [weak self] in self?.settings.setEnabled(!power.isOn) },
+            ActionItem(L("playback.auto"), on: power.isOn) { [weak self] in self?.settings.setEnabled(!power.isOn) },
         ]
         if let end = power.end {
-            items.append(ActionItem("지금 다시 켜기 (\(Power.clock(end))에 자동으로 켜짐)") { [weak self] in self?.settings.setEnabled(true) })
+            items.append(ActionItem(L("playback.on_now_menu", ["time": Power.clock(end)])) { [weak self] in self?.settings.setEnabled(true) })
         }
         for (minutes, title, _) in Settings.pauses {
             items.append(ActionItem(title, usable: power.canPause) { [weak self] in self?.settings.pause(minutes: minutes) })
@@ -101,54 +101,54 @@ extension AppDelegate {
         items.append(.submenu(QueueEnd.label, QueueEnd.allCases.map { choice in
             ActionItem(choice.title, on: settings.queueEnd == choice) { [weak self] in self?.settings.queueEnd = choice }
         }))
-        items.append(ActionItem("YouTube Music 열기") { [weak self] in self?.openMusic() })
+        items.append(ActionItem(L("common.open_app", ["app": settings.player.name])) { [weak self] in self?.openMusic() })
         return items
     }
 
     func loginItem() -> NSMenuItem {
-        ActionItem("로그인할 때 자동 실행", on: SMAppService.mainApp.status == .enabled) { [weak self] in self?.toggleLogin() }
+        ActionItem(L("general.login"), on: SMAppService.mainApp.status == .enabled) { [weak self] in self?.toggleLogin() }
     }
 
     // MARK: 설정 창이 열려 있을 때 화면 위쪽에 보이는 메뉴
 
     func makeMainMenu() -> NSMenu {
         let name = "Non-Stop Sound"
-        let window = NSMenu(title: "창")
+        let window = NSMenu(title: L("menu.window"))
         window.items = [
-            NSMenuItem(title: "최소화", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"),
-            NSMenuItem(title: "닫기", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"),
+            NSMenuItem(title: L("menu.minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"),
+            NSMenuItem(title: L("menu.close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"),
         ]
-        let edit = NSMenu(title: "편집")
+        let edit = NSMenu(title: L("menu.edit"))
         edit.items = [
-            NSMenuItem(title: "복사", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
-            NSMenuItem(title: "전체 선택", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
+            NSMenuItem(title: L("menu.copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
+            NSMenuItem(title: L("menu.select_all"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
         ]
-        let help = NSMenu(title: "도움말")
+        let help = NSMenu(title: L("menu.help"))
         help.items = [
-            ActionItem("사용법") { [weak self] in self?.showGuide() },
-            ActionItem("크롬 확장 프로그램 연결 방법") { [weak self] in self?.showChromeGuide() },
+            ActionItem(L("menu.guide")) { [weak self] in self?.showGuide() },
+            ActionItem(L("extension.title")) { [weak self] in self?.showChromeGuide() },
             .separator(),
-            ActionItem("연결 및 권한 상태…") { [weak self] in self?.openSettings(.status) },
-            ActionItem("로그 보기") { [weak self] in self?.showLog() },
-            ActionItem("로그 내보내기…") { [weak self] in self?.exportLog() },
+            ActionItem(L("menu.status")) { [weak self] in self?.openSettings(.status) },
+            ActionItem(L("log_page.show")) { [weak self] in self?.showLog() },
+            ActionItem(L("log_page.export")) { [weak self] in self?.exportLog() },
         ]
         let menus: [NSMenu] = [
             LiveMenu(name) { [weak self] in
                 guard let self else { return [] }
                 return [
-                    ActionItem("\(name) 정보") { [weak self] in self?.showAbout() },
+                    ActionItem(L("menu.about", ["app": name])) { [weak self] in self?.showAbout() },
                     .separator(),
-                    ActionItem("설정…", key: ",") { [weak self] in self?.openSettings() },
+                    ActionItem(L("menu.settings"), key: ",") { [weak self] in self?.openSettings() },
                     self.loginItem(),
                     .separator(),
-                    NSMenuItem(title: "\(name) 가리기", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
+                    NSMenuItem(title: L("menu.hide", ["app": name]), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
                     .separator(),
-                    ActionItem("종료", key: "q") { [weak self] in self?.quit() },
+                    ActionItem(L("common.quit"), key: "q") { [weak self] in self?.quit() },
                 ]
             },
-            LiveMenu("재생") { [weak self] in self?.playbackItems() ?? [] },
-            LiveMenu("기기") { [weak self] in self?.deviceItems() ?? [] },
-            LiveMenu("앱 소리") { [weak self] in self?.soundItems() ?? [] },
+            LiveMenu(L("page.playback")) { [weak self] in self?.playbackItems() ?? [] },
+            LiveMenu(L("page.devices")) { [weak self] in self?.deviceItems() ?? [] },
+            LiveMenu(L("page.sounds")) { [weak self] in self?.soundItems() ?? [] },
             edit, window, help,
         ]
         let main = NSMenu()
@@ -165,47 +165,47 @@ extension AppDelegate {
 
     private func deviceItems() -> [NSMenuItem] {
         var items: [NSMenuItem] = [
-            ActionItem("모든 기기", on: settings.allDevices) { [weak self] in self?.settings.allDevices.toggle() },
+            ActionItem(L("devices.all"), on: settings.allDevices) { [weak self] in self?.settings.allDevices.toggle() },
             .separator(),
         ]
         for row in settings.rows {
-            let title = row.label + (row.current ? " (현재 출력 중)" : row.connected ? "" : " (연결 안 됨)")
+            let title = row.current ? L("devices.menu_current", ["device": row.label]) : row.connected ? row.label : L("devices.menu_missing", ["device": row.label])
             items.append(ActionItem(title, on: settings.isChosen(row.id), usable: !settings.allDevices) { [weak self] in
                 guard let self else { return }
                 self.settings.choose(row, !self.settings.isChosen(row.id))
             })
         }
         items.append(.separator())
-        items.append(.submenu("테스트음 재생", settings.rows.filter(\.connected).map { row in
+        items.append(.submenu(L("devices.tone_menu"), settings.rows.filter(\.connected).map { row in
             ActionItem(row.label) { [weak self] in self?.settings.playTone(row) }
         }))
-        items.append(ActionItem("기기 화면 열기…") { [weak self] in self?.openSettings(.devices) })
+        items.append(ActionItem(L("devices.open_page")) { [weak self] in self?.openSettings(.devices) })
         return items
     }
 
     private func soundItems() -> [NSMenuItem] {
         var items: [NSMenuItem] = []
         if let sounding {
-            items.append(.label(sounding.isEmpty ? "지금 소리 나는 앱 없음" : "지금 소리 나는 앱"))
-            items += sounding.map { ruleItem($0.id, $0.name + ($0.blocking ? " (음악을 멈추게 함)" : "")) }
+            items.append(.label(sounding.isEmpty ? L("sounds.now_none") : L("sounds.now")))
+            items += sounding.map { ruleItem($0.id, $0.blocking ? L("sounds.blocking_menu", ["app": $0.name]) : $0.name) }
         } else {
-            items.append(.label("자동 전환이 동작할 때만 지금 소리 나는 앱을 확인합니다"))
+            items.append(.label(L("sounds.now_asleep_menu")))
         }
         let now = Set((sounding ?? []).map(\.id))
         let others = settings.apps.filter { !now.contains($0.key) }.sorted { $0.value < $1.value }
         if !others.isEmpty {
             items.append(.separator())
-            items.append(.label("소리를 낸 적 있는 앱"))
+            items.append(.label(L("sounds.before")))
             items += others.map { ruleItem($0.key, $0.value) }
         }
         items.append(.separator())
-        items.append(ActionItem("앱 소리 화면 열기…") { [weak self] in self?.openSettings(.sounds) })
+        items.append(ActionItem(L("sounds.open_page")) { [weak self] in self?.openSettings(.sounds) })
         return items
     }
 
     private func ruleItem(_ id: String, _ title: String) -> NSMenuItem {
-        .submenu(title, Settings.delays.map { seconds, label in
-            ActionItem(label, on: settings.delay(id) == seconds) { [weak self] in self?.settings.setRule(id, seconds) }
+        .submenu(title, Settings.delays.map { seconds in
+            ActionItem(Settings.delayText(seconds), on: settings.delay(id) == seconds) { [weak self] in self?.settings.setRule(id, seconds) }
         })
     }
 
@@ -229,10 +229,10 @@ extension AppDelegate {
     func showChromeGuide() {
         front()
         let alert = NSAlert()
-        alert.messageText = "크롬 확장 프로그램 연결 방법"
+        alert.messageText = L("extension.title")
         alert.informativeText = Self.chromeSteps
-        alert.addButton(withTitle: "확인")
-        alert.addButton(withTitle: "확장 프로그램 폴더 보기")
+        alert.addButton(withTitle: L("common.ok"))
+        alert.addButton(withTitle: L("extension.show_folder"))
         if alert.runModal() == .alertSecondButtonReturn { revealExtension() }
     }
 
@@ -252,35 +252,13 @@ extension AppDelegate {
         catch { NSAlert(error: error).runModal() }
     }
 
-    static let guide = """
-    Non-Stop Sound는 다른 소리가 나면 크롬의 YouTube Music을 멈추고, 그 소리가 그치면 이어서 재생합니다.
-
-    처음 시작하기
-    1. 처음 뜨는 창에서 음악을 이어 들을 기기를 고릅니다.
-    2. 크롬에 확장 프로그램을 추가합니다. (도움말 > 크롬 확장 프로그램 연결 방법)
-    3. 시작하기를 누르고 macOS가 물으면 시스템 오디오 녹음을 허용합니다.
-    4. YouTube Music에서 곡을 하나 재생합니다.
-
-    잠시 끄기
-    재생 메뉴에서 30분 또는 1시간 동안 끌 수 있고, 시간이 지나면 저절로 다시 켜집니다. 자동 전환을 직접 끄면 다시 켤 때까지 꺼져 있습니다.
-
-    앱별 소리
-    앱 소리 화면에서 얼마나 큰 소리부터 반응할지 정하고 예시로 들어볼 수 있습니다. 앱별 세부 설정을 펼치면 앱마다 따로 정할 수 있습니다.
-
-    앱 소리 메뉴에서도 앱마다 무시하거나, 정한 시간 이상 소리가 이어질 때만 음악을 멈추게 할 수 있습니다. 다른 앱 때문에 멈춘 음악을 직접 틀면 그 앱이 5초 넘게 조용해질 때까지 계속 재생합니다. 크롬의 다른 탭 소리에는 적용되지 않습니다.
-
-    음악을 직접 멈출 때
-    YouTube Music에서 직접 멈추면 메뉴 막대에 잠깐 알려 주고 멈춰 둡니다. YouTube Music에서 다시 틀거나 메뉴의 '음악 다시 재생'을 고르면 이어집니다.
-
-    플레이리스트가 끝날 때
-    처음부터 다시 재생합니다. 재생 화면이나 메뉴에서 '멈추고 알려 주기'로 바꿀 수 있습니다.
-
-    업데이트
-    일반 화면에서 새 버전을 자동으로 설치할지, 알려만 줄지, 확인하지 않을지 고릅니다. 업데이트한 뒤에는 소리 측정 권한을 다시 허용해야 합니다.
-
-    잘 안 될 때
-    도움말 > 연결 및 권한 상태에서 문제와 할 일을 확인하세요. 다른 앱 소리에 음악이 멈추지 않으면 소리 측정 권한부터 보세요. 허용한 뒤에는 앱을 다시 켜야 합니다.
-
-    모든 설정과 기능은 이 앱의 창에 있습니다. 창을 닫아도 메뉴 막대의 아이콘에서 다시 열 수 있습니다. 위쪽 메뉴는 창이 열려 있는 동안에만 보입니다.
-    """
+    /// "사용법" 창의 글. 작은 제목과 문단을 차례로 잇는다.
+    static var guide: String {
+        [L("help.intro"),
+         [L("help.start_title"), L("help.start")], [L("help.pause_title"), L("help.pause")],
+         [L("help.sounds_title"), L("help.sounds"), L("help.takeover")], [L("help.calls_title"), L("help.calls")],
+         [L("help.hold_title"), L("help.hold")], [L("help.queue_title"), L("help.queue")],
+         [L("help.update_title"), L("help.update")], [L("help.trouble_title"), L("help.trouble")],
+         L("help.window")].map { ($0 as? [String])?.joined(separator: "\n") ?? "\($0)" }.joined(separator: "\n\n")
+    }
 }

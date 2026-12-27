@@ -11,13 +11,13 @@ enum ReleaseCheck: Equatable {
     var text: String {
         switch self {
         case .idle: return ""
-        case .checking: return "확인하는 중…"
-        case .latest: return "최신 버전입니다"
-        case .newer(let version): return "새 버전이 있습니다 (\(version))"
-        case .none: return "아직 공개된 버전이 없습니다"
-        case .offline: return "GitHub에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요."
-        case .limited: return "GitHub이 잠시 요청을 받지 않습니다. 나중에 다시 확인해 주세요."
-        case .unreadable: return "GitHub의 답을 읽지 못했습니다. 나중에 다시 확인해 주세요."
+        case .checking: return L("update.checking")
+        case .latest: return L("update.latest")
+        case .newer(let version): return L("update.newer", ["version": version])
+        case .none: return L("update.no_release")
+        case .offline: return L("update.offline")
+        case .limited: return L("update.limited")
+        case .unreadable: return L("update.unreadable")
         }
     }
 

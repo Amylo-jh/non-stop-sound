@@ -9,8 +9,19 @@ struct SoundSource: Hashable {
 
 struct OutputDevice: Hashable {
     enum Kind: String {
-        case speaker = "맥북 스피커", wired = "유선 이어폰", bluetooth = "블루투스", display = "모니터"
-        case usb = "USB", airplay = "AirPlay", other = "기타"
+        case speaker, wired, bluetooth, display
+        case usb, airplay, other
+        var title: String {
+            switch self {
+            case .speaker: return L("devices.speaker")
+            case .wired: return L("devices.wired")
+            case .bluetooth: return L("devices.bluetooth")
+            case .display: return L("devices.display")
+            case .usb: return "USB"
+            case .airplay: return "AirPlay"
+            case .other: return L("devices.other")
+            }
+        }
 
         var icon: String {
             switch self {
@@ -107,11 +118,21 @@ enum Audio {
     // MARK: 소리 내는 앱
 
     /// 이 앱(과 이 앱의 웹 플레이어)을 뺀, 지금 출력을 열어 둔 프로세스들. 무음일 수도 있다.
-    static func runningSources() -> [AudioObjectID: SoundSource] {
+    static func runningSources() -> [AudioObjectID: SoundSource] { using(kAudioProcessPropertyIsRunningOutput) }
+
+    /// 지금 마이크 같은 입력을 열어 둔 앱들. 열었는지만 묻고 소리는 듣지 않으므로 마이크 권한이 필요 없다.
+    static func microphoneUsers() -> [SoundSource] { Array(Set(using(kAudioProcessPropertyIsRunningInput).values)) }
+
+    /// 권한을 묻게 할 때 쓸 아무 프로세스.
+    static func anyProcess() -> AudioObjectID? {
+        objects(kAudioHardwarePropertyProcessObjectList).first { value($0, kAudioProcessPropertyPID, pid_t(0)) != getpid() }
+    }
+
+    private static func using(_ running: AudioObjectPropertySelector) -> [AudioObjectID: SoundSource] {
         let me = getpid()
         var result: [AudioObjectID: SoundSource] = [:]
         for object in objects(kAudioHardwarePropertyProcessObjectList) {
-            guard value(object, kAudioProcessPropertyIsRunningOutput, UInt32(0)) == 1,
+            guard value(object, running, UInt32(0)) == 1,
                   let pid = value(object, kAudioProcessPropertyPID, pid_t(0)), pid != me else { continue }
             let bundleID = string(object, kAudioProcessPropertyBundleID) ?? ""
             let owner = responsiblePID(pid)

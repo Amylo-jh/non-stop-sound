@@ -62,21 +62,21 @@ struct AboutView: View {
                 .frame(width: 96, height: 96).accessibilityHidden(true)
             VStack(spacing: 3) {
                 Text("Non-Stop Sound").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text("버전 \(AppDelegate.version) (빌드 \(AppDelegate.build))").foregroundStyle(.secondary).textSelection(.enabled)
+                Text(L("about.version_build", ["version": AppDelegate.version, "build": AppDelegate.build])).foregroundStyle(.secondary).textSelection(.enabled)
             }
             if !info.introduction.isEmpty { introduction(info.introduction) }
             HStack(spacing: 10) {
                 if let page = info.page, let project = info.project {
                     Button { app.openLink(page) } label: { Text("github.com/\(project)").underline().foregroundStyle(Color.accentColor) }
-                        .buttonStyle(.plain).help("저장소 열기").accessibilityLabel("GitHub 저장소")
+                        .buttonStyle(.plain).help(L("about.open_repository")).accessibilityLabel(L("about.repository"))
                 }
                 if let link = info.link {
                     Button { app.openLink(link) } label: { Image(systemName: "person.crop.circle").font(.title3).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).help("개발자의 GitHub: \(link.absoluteString)").accessibilityLabel("개발자의 GitHub 프로필")
+                        .buttonStyle(.plain).help(L("about.developer", ["link": link.absoluteString])).accessibilityLabel(L("about.developer_short"))
                 }
             }
             if info.project != nil { release }
-            Text("MIT 라이선스").font(.caption).foregroundStyle(.secondary)
+            Text(L("about.license")).font(.caption).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 22)
         .frame(width: 340)
@@ -95,7 +95,7 @@ struct AboutView: View {
 
     private var release: some View {
         VStack(spacing: 8) {
-            Button("최신 버전 확인") { updater.check() }.disabled(updater.result == .checking || updater.stage.isWorking)
+            Button(L("update.check_latest")) { updater.check() }.disabled(updater.result == .checking || updater.stage.isWorking)
             if updater.result != .idle, updater.result.version == nil {
                 Text(updater.result.text).font(.callout).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
@@ -110,11 +110,11 @@ struct AboutRow: View {
     unowned let app: AppDelegate
 
     var body: some View {
-        WideButton(label: "Non-Stop Sound 정보", value: "버전 \(AppDelegate.version)", hovered: $model.overAbout) { app.showAbout() } content: {
+        WideButton(label: L("about.title"), value: L("about.version", ["version": AppDelegate.version]), hovered: $model.overAbout) { app.showAbout() } content: {
             Image(systemName: "info.circle").foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Non-Stop Sound 정보").font(.subheadline).lineLimit(1).minimumScaleFactor(0.8)
-                Text("버전 \(AppDelegate.version)").font(.caption).foregroundStyle(.secondary)
+                Text(L("about.title")).font(.subheadline).lineLimit(2).multilineTextAlignment(.leading)
+                Text(L("about.version", ["version": AppDelegate.version])).font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 4).padding(.vertical, 6)

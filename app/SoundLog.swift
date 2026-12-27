@@ -29,7 +29,7 @@ struct SoundLog {
         var last: Date
         var peak: Float?        // 크롬 탭은 크기를 모른다
         var length: TimeInterval { last.timeIntervalSince(since) }
-        var peakText: String { peak.map { "최대 \(decibels($0))" } ?? "크기는 알 수 없음" }
+        var peakText: String { peak.map { L("log.peak", ["level": decibels($0)]) } ?? L("log.peak_unknown") }
     }
 
     private struct Open {
@@ -47,7 +47,7 @@ struct SoundLog {
     private var names: [String: String] = [:]
     private var limiter = LineLimiter()
 
-    static func seconds(_ t: TimeInterval) -> String { String(format: "%.1f초", max(0, t)) }
+    static func seconds(_ t: TimeInterval) -> String { L("common.seconds_exact", ["number": String(format: "%.1f", max(0, t))]) }
 
     mutating func update(_ readings: [Reading], rule: (String) -> String, now: Date) -> [String] {
         var lines: [(key: String, text: String)] = []
@@ -58,12 +58,12 @@ struct SoundLog {
             let label = "\(r.name) (\(r.id))"
             if r.measure != .tab {
                 var o = open[r.id] ?? Open(name: r.name, since: now, measuredSince: now)
-                if open[r.id] == nil { lines.append((r.id, "출력 엶: \(label), 규칙 \(rule(r.id))")) }
+                if open[r.id] == nil { lines.append((r.id, L("log.output_open", ["app": label, "rule": rule(r.id)]))) }
                 var failure: String?
                 if case .failed(let reason) = r.measure { failure = reason }
                 if case .peak(let peak) = r.measure { o.peak = max(o.peak, peak) }
                 if o.failure != failure {
-                    lines.append((r.id, failure.map { "측정 못 함: \(label), \($0). 이 앱 소리로는 음악을 멈추지 않습니다" } ?? "측정 시작: \(label)"))
+                    lines.append((r.id, failure.map { L("log.measure_failed", ["app": label, "reason": $0]) } ?? L("log.measure_start", ["app": label])))
                     o.failure = failure
                     o.measuredSince = now
                 }
@@ -71,7 +71,7 @@ struct SoundLog {
                 if case .waiting = r.measure { o.measuredSince = now }
                 if !o.loud, !o.quietNoted, failure == nil, now.timeIntervalSince(o.measuredSince) >= 10 {
                     o.quietNoted = true
-                    lines.append((r.id, "출력만 열어 둠: \(label), 기준보다 큰 소리 없음 (10초 동안 최대 \(decibels(o.peak)))"))
+                    lines.append((r.id, L("log.output_quiet", ["app": label, "level": decibels(o.peak)])))
                 }
                 open[r.id] = o
             }
@@ -84,20 +84,20 @@ struct SoundLog {
                 sounds[r.id] = s
             } else {
                 sounds[r.id] = Sound(since: now, last: now, peak: peak)
-                lines.append((r.id, "소리 시작: \(label), \(r.text), 규칙 \(rule(r.id))"))
+                lines.append((r.id, L("log.sound_start", ["app": label, "level": r.text, "rule": rule(r.id)])))
             }
         }
         for (id, s) in sounds where now.timeIntervalSince(s.last) > Switcher.gap {
-            lines.append((id, "소리 끝: \(names[id] ?? id), \(Self.seconds(s.length)) 이어짐, \(s.peakText)"))
+            lines.append((id, L("log.sound_end", ["app": names[id] ?? id, "time": Self.seconds(s.length), "peak": s.peakText])))
             sounds[id] = nil
         }
         for (id, o) in open where current[id] == nil {
-            lines.append((id, "출력 닫음: \(o.name), \(Self.seconds(now.timeIntervalSince(o.since))) 동안 "
-                          + (o.failure == nil ? "최대 \(decibels(o.peak))" : "측정 못 함")))
+            let time = Self.seconds(now.timeIntervalSince(o.since))
+            lines.append((id, o.failure == nil ? L("log.output_closed", ["app": o.name, "time": time, "level": decibels(o.peak)]) : L("log.output_closed_unmeasured", ["app": o.name, "time": time])))
             open[id] = nil
         }
 
-        var result = limiter.expired(now: now).map { "\(names[$0.key] ?? $0.key): 1분 동안 비슷한 기록 \($0.skipped)줄을 줄였습니다" }
+        var result = limiter.expired(now: now).map { L("log.similar", ["key": names[$0.key] ?? $0.key, "number": $0.skipped]) }
         for line in lines where limiter.allow(line.key, now: now) { result.append(line.text) }
         return result
     }
@@ -106,7 +106,7 @@ struct SoundLog {
     func reason(_ blockers: Set<String>, rule: (String) -> String) -> String {
         blockers.sorted().map { id in
             let s = sounds[id]
-            return [names[id] ?? id, s.map { Self.seconds($0.length) + " 이어짐" }, s?.peakText, "규칙 \(rule(id))"]
+            return [names[id] ?? id, s.map { L("log.lasted", ["time": Self.seconds($0.length)]) }, s?.peakText, L("log.rule_text", ["rule": rule(id)])]
                 .compactMap { $0 }.joined(separator: ", ")
         }.joined(separator: " / ")
     }

@@ -17,10 +17,10 @@ enum Place {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Non-Stop Sound를 응용 프로그램 폴더로 옮겨 주세요"
-        alert.informativeText = "크롬이 이 앱의 위치를 기억하기 때문에 다운로드 폴더 같은 곳에서는 쓸 수 없습니다. Finder에서 앱을 '응용 프로그램' 폴더로 끌어다 놓은 뒤 거기에서 켜 주세요."
-        alert.addButton(withTitle: "종료")
-        alert.addButton(withTitle: "응용 프로그램 폴더 열기")
+        alert.messageText = L("move.title")
+        alert.informativeText = L("move.text")
+        alert.addButton(withTitle: L("common.quit"))
+        alert.addButton(withTitle: L("move.open_folder"))
         if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications")) }
         NSApp.terminate(nil)
     }

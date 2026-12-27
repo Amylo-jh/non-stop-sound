@@ -12,6 +12,8 @@ struct MusicState: Decodable {
     var stop: String? = nil         // 멈춰 있는 까닭 (Hold.Stop)
     var finished: Bool? = nil       // 끝난 곡이 끝까지 나왔는지
     var restarted: String? = nil    // 끝난 플레이리스트를 어느 곡부터 다시 틀었는지: first, last
+    var call: Bool? = nil           // 통화 사이트가 열려 있는지. 1.8부터 보낸다
+    var musicSounds: Bool? = nil    // 음악 탭에서 소리가 나는지. 1.8부터 보낸다
 
     var why: Hold.Stop { stop.flatMap(Hold.Stop.init) ?? .unknown }
 }

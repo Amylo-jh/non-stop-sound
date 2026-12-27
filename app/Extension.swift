@@ -9,7 +9,7 @@ enum ExtensionUpdate: Equatable {
 
     static let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/NonStopSound-extension")
 
-    static let steps = "크롬 주소창에 chrome://extensions 를 입력하고 Non-Stop Sound의 새로고침(↻)을 한 번 눌러 주세요. 그 전에도 예전처럼 동작하지만, 직접 멈춘 음악과 끝난 플레이리스트를 구분하지 못합니다."
+    static var steps: String { L("status.extension_old_advice") }
 
     /// running: 확장이 알려 준 버전. 1.5까지는 알려 주지 않는다. asked: 이미 다시 읽으라고 한 버전.
     static func check(running: String?, installed: String?, asked: String?) -> ExtensionUpdate {

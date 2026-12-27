@@ -13,6 +13,7 @@ work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 app="$work/Non-Stop Sound.app"
 mkdir -p "$app/Contents/MacOS"
 cp app/Info.plist "$app/Contents/Info.plist"
+python3 tools/translations.py build "$app/Contents"       # translations 폴더의 글을 앱과 크롬 확장에 넣는다
 # 빌드 번호는 만든 때(UTC+9)다. CFBundleVersion에는 숫자와 점만 쓸 수 있어 밑줄이 든 것은 따로 넣는다.
 stamp="${NSS_STAMP:-$(TZ=KST-9 date +%Y%m%d_%H%M)}"
 plutil -replace CFBundleVersion -string "${stamp/_/.}" "$app/Contents/Info.plist"
@@ -29,6 +30,7 @@ if [ -n "${output:-}" ]; then
 else
   compile "$(uname -m)" "$binary"
 fi
+python3 tools/translations.py
 "$app/Contents/MacOS/NonStopSound" --self-test
 if [ "${1:-}" = "--check" ]; then echo "빌드와 자체 테스트 통과. 설치하지 않았습니다."; exit 0; fi
 # icons 폴더의 그림을 넣고, 목록에서 처음 나오는 그림을 Finder에 보일 기본 아이콘으로 만든다.
