@@ -37,6 +37,8 @@
 >
 > 已在 Apple 晶片的 Mac 上確認。尚未在 Intel Mac 上測試。
 
+🐱 這個 App 是 100% 用 vibe coding 做出來的，偶爾可能會有點笨拙。歡迎輕鬆試用，發現奇怪的地方請到 [Issues](https://github.com/Amylo-jh/non-stop-sound/issues) 告訴我！
+
 ## 為什麼做這個 App
 
 <p align="center"><img src="story/zh-TW.png" width="680" alt="一邊聽音樂一邊逛網頁，播放了貓咪影片。以前要自己暫停音樂，影片播完還要自己重新播放。有了 Non-Stop Sound，音樂會自動暫停，影片播完後自動接著播放。"></p>

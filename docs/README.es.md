@@ -37,6 +37,8 @@ Si cambias una, cambia las demás en el mismo commit. Los textos del dibujo est�
 >
 > Probada en un Mac con chip de Apple. Aún no se ha probado en un Mac con Intel.
 
+🐱 Esta app está hecha 100% con vibe coding, así que a veces puede ser un poco torpe. Pruébala sin compromiso y, si ves algo raro, cuéntamelo en [Issues](https://github.com/Amylo-jh/non-stop-sound/issues).
+
 ## Por qué la hice
 
 <p align="center"><img src="story/es.png" width="680" alt="Navegas con música puesta y reproduces un vídeo de gatos. Hasta ahora tenías que pausar la música y volver a ponerla al acabar el vídeo. Con Non-Stop Sound la música se pausa sola y sigue sola cuando acaba el vídeo."></p>

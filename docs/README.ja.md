@@ -37,6 +37,8 @@
 >
 > Apple シリコンの Mac で確認しています。Intel Mac ではまだ試せていません。
 
+🐱 100% バイブコーディングで作ったアプリなので、たまにぎこちないところがあるかもしれません。気軽に使ってみて、おかしな点があれば [Issues](https://github.com/Amylo-jh/non-stop-sound/issues) で教えてください!
+
 ## なぜ作ったのか
 
 <p align="center"><img src="story/ja.png" width="680" alt="音楽を聴きながらネットを見ていて、猫の動画を再生する。これまでは自分で音楽を止め、動画が終わるとまた自分で再生していた。Non-Stop Sound なら音楽が自動で止まり、動画が終わると自動で再開する。"></p>

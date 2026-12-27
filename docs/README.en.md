@@ -37,6 +37,8 @@ When you change one, change the others in the same commit. The words in the pict
 >
 > Tested on Apple silicon Macs. Not yet tested on an Intel Mac.
 
+🐱 This app is 100% vibe-coded, so it can be a little clumsy at times. Give it a casual try, and if something seems off, let me know in [Issues](https://github.com/Amylo-jh/non-stop-sound/issues)!
+
 ## Why I made this
 
 <p align="center"><img src="story/en.png" width="680" alt="You are browsing with music on and play a cat video. Until now you had to pause the music yourself and start it again when the video ended. With Non-Stop Sound the music pauses by itself and picks up again when the video ends."></p>
