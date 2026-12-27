@@ -56,9 +56,10 @@ node tests/run.mjs owner queue
 
 시험은 임시 폴더에 만든 시험용 앱, 버릴 크롬 프로필, 흉내 낸 음악 페이지(`localhost`)로 돌아갑니다. 설치된 앱과 그 설정, 개발자의 크롬 프로필과 연결 파일은 쓰지 않습니다. 끝나거나 실패하거나 Ctrl-C를 누르면 띄운 것과 임시 파일을 정리합니다.
 
-- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages` 와 `clicks` 는 앱 창도 띄웁니다. `clicks` 가 도는 동안에는 그 창을 누르지 마세요.
+- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages`, `clicks`, `about` 은 앱 창도 띄웁니다. `clicks` 가 도는 동안에는 그 창을 누르지 마세요.
 - `preview` 는 지금 출력 기기로 -60 dB의 아주 작은 소리를 냅니다. 크롬도 거의 들리지 않는 소리를 냅니다.
-- `pages` 는 화면을 `build/screens` 에 그림으로 남깁니다. 눈으로 확인하기 위한 것입니다.
+- `about` 은 이 맥에 띄운 가짜 GitHub에 묻습니다. 진짜 GitHub에는 접속하지 않습니다.
+- `pages` 와 `about` 은 화면을 `build/screens` 에 그림으로 남깁니다. 눈으로 확인하기 위한 것입니다.
 - 다른 앱의 소리, 출력 기기 변경, 측정 권한은 흉내 냅니다. 실제 YouTube Music도 시험하지 않습니다. 이런 부분을 바꿨다면 설치해서 직접 확인하세요.
 
 시험용 앱은 `tests/lib/testapp.mjs` 가 소스를 복사한 뒤 몇 군데를 바꿔 만듭니다. 배포하는 앱에 소켓이나 연결 이름을 바꾸는 통로를 두지 않기 위해서입니다. 바꿀 곳을 정확히 한 군데 찾지 못하면 어느 파일의 어떤 글인지 알리고 멈춥니다. 그때는 그 파일의 `EDITS` 를 소스에 맞추세요.
@@ -90,6 +91,8 @@ node tests/run.mjs owner queue
 | `Pages.swift`, `SoundsPage.swift` | 앱 창의 화면들 |
 | `Menus.swift` | 위쪽 메뉴, 메뉴 막대 아이콘의 메뉴, 도움말 |
 | `Windows.swift` | 로그와 사용법 창, 연결 및 권한 상태의 내용 |
+| `About.swift` | 정보 창, 개발자 소개와 저장소 주소 |
+| `Release.swift` | 최신 버전 확인 |
 | `Icons.swift` | 고를 수 있는 앱 아이콘 목록과 적용 |
 | `Log.swift`, `SoundLog.swift` | 로그 보관과 저장, 앱별 소리 기록 |
 | `Info.plist` | 앱 정보와 권한 안내 문구 |
@@ -164,6 +167,8 @@ swift tools/extension-icons.swift icons/1-cat.png extension/icons
 2. `Pages.swift` 나 `SoundsPage.swift` 의 알맞은 화면에 넣습니다. 메뉴에도 필요하면 `Menus.swift` 에 넣습니다.
 3. 규칙이 바뀌면 화면과 떨어진 형식에 두고 자체 테스트를 더합니다.
 
+**정보 창 채우기**: 개발자 소개, GitHub 주소, 저장소 이름은 `About.swift` 의 `AboutInfo` 맨 위 세 줄에만 있습니다. 비워 두면 그 줄이 창에 보이지 않습니다. 주소는 `https://github.com/` 으로 시작해야 하고, 저장소는 `이름/저장소` 꼴이어야 합니다. 꼴이 틀리면 자체 테스트가 실패합니다. 저장소가 비어 있으면 최신 버전 확인 버튼도 없습니다.
+
 **시나리오 더하기**: `tests/scenarios/이름.mjs` 를 만들면 자동으로 목록에 들어갑니다. 이름은 영문 소문자로 짧게 합니다. 임시 폴더의 소켓 경로가 103바이트를 넘으면 안 되기 때문입니다.
 
 ```js
@@ -183,6 +188,7 @@ export default async (t) => {
 - **앱**: `Info.plist` 의 `CFBundleShortVersionString` 과 `CFBundleVersion`(빌드 번호)을 함께 올립니다.
 - **확장 프로그램**: `extension/` 의 내용을 바꿨을 때만 `extension/manifest.json` 의 `version` 을 올립니다. 앱은 이 값을 비교해 다시 읽으라고 하므로, 올리지 않으면 사용자의 크롬에서 예전 코드가 계속 돕니다. 앱 버전과 같을 필요는 없습니다.
 - `CHANGELOG.md` 에 적습니다.
+- GitHub에 릴리스를 만들 때 태그는 `v1.10` 이나 `1.10` 처럼 숫자로만 짓습니다. 앱의 최신 버전 확인이 이 태그를 읽고 숫자로 비교합니다. 초안과 시험판(pre-release)은 GitHub이 최신으로 치지 않습니다.
 
 `manifest.json` 의 `key` 는 확장 프로그램 ID를 고정하는 공개 키이며 비밀 값이 아닙니다. 바꾸면 ID가 달라지므로 `Bridge.swift` 의 `extensionID` 도 바꿔야 합니다.
 
