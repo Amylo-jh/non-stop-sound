@@ -7,7 +7,8 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function findChrome() {
   const name = "Google Chrome.app/Contents/MacOS/Google Chrome";
-  const found = [process.env.CHROME, `/Applications/${name}`, `${homedir()}/Applications/${name}`].find((p) => p && existsSync(p));
+  const places = process.env.CHROME ? [process.env.CHROME] : [`/Applications/${name}`, `${homedir()}/Applications/${name}`];
+  const found = places.find((p) => existsSync(p));
   if (!found) throw new Error("Google Chrome을 찾지 못했습니다. CHROME 환경 변수에 실행 파일 경로를 적어 주세요.");
   return found;
 }
