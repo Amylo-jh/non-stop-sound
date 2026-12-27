@@ -1,8 +1,8 @@
 <!--
-이 글은 다섯 언어로 있습니다: README.md(한국어), README.en.md, README.ja.md, README.zh-TW.md, README.es.md
+이 글은 다섯 언어로 있습니다: README.md(한국어), docs/README.en.md, docs/README.ja.md, docs/README.zh-TW.md, docs/README.es.md
 하나를 고치면 나머지도 같은 커밋에서 함께 고쳐 주세요. 그림의 글은 docs/story/언어.json 에 있고 node docs/story/build.mjs 로 다시 만듭니다.
 -->
-<p align="center"><b>한국어</b> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.es.md">Español</a></p>
+<p align="center"><b>한국어</b> · <a href="docs/README.en.md">English</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.zh-TW.md">繁體中文</a> · <a href="docs/README.es.md">Español</a></p>
 
 <p align="center"><img src="icons/1-cat.png" width="180" alt="헤드폰을 낀 고양이, Non-Stop Sound 로고"></p>
 

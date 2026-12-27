@@ -1,10 +1,10 @@
 <!--
-Esta página existe en cinco idiomas: README.md (coreano), README.en.md, README.ja.md, README.zh-TW.md, README.es.md
+Esta página existe en cinco idiomas: README.md (coreano), docs/README.en.md, docs/README.ja.md, docs/README.zh-TW.md, docs/README.es.md
 Si cambias una, cambia las demás en el mismo commit. Los textos del dibujo están en docs/story/<idioma>.json; ejecuta node docs/story/build.mjs para volver a generarlo.
 -->
-<p align="center"><a href="README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-TW.md">繁體中文</a> · <b>Español</b></p>
+<p align="center"><a href="../README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-TW.md">繁體中文</a> · <b>Español</b></p>
 
-<p align="center"><img src="icons/1-cat.png" width="180" alt="Un gato con auriculares, el logotipo de Non-Stop Sound"></p>
+<p align="center"><img src="../icons/1-cat.png" width="180" alt="Un gato con auriculares, el logotipo de Non-Stop Sound"></p>
 
 <h1 align="center">Non-Stop Sound</h1>
 
@@ -39,7 +39,7 @@ Si cambias una, cambia las demás en el mismo commit. Los textos del dibujo est�
 
 ## Por qué la hice
 
-<p align="center"><img src="docs/story/es.png" width="680" alt="Navegas con música puesta y reproduces un vídeo de gatos. Hasta ahora tenías que pausar la música y volver a ponerla al acabar el vídeo. Con Non-Stop Sound la música se pausa sola y sigue sola cuando acaba el vídeo."></p>
+<p align="center"><img src="story/es.png" width="680" alt="Navegas con música puesta y reproduces un vídeo de gatos. Hasta ahora tenías que pausar la música y volver a ponerla al acabar el vídeo. Con Non-Stop Sound la música se pausa sola y sigue sola cuando acaba el vídeo."></p>
 
 Estaba mirando Twitter con música puesta y apareció un vídeo de gatos. Le di a reproducir, pero la música seguía sonando, así que la pausé y volví a ver el vídeo desde el principio. Al acabar, también tuve que volver a poner la música yo.
 
@@ -195,6 +195,6 @@ Para compilar y ejecutar las pruebas sin instalar, usa `./build.sh --check`.
 
 ## Colabora
 
-La compilación, las pruebas y la estructura del código están en [CONTRIBUTING.md](CONTRIBUTING.md), y los cambios de cada versión en [CHANGELOG.md](CHANGELOG.md), ambos en coreano. Esta traducción no la ha revisado un hablante nativo, así que las correcciones son bienvenidas.
+La compilación, las pruebas y la estructura del código están en [CONTRIBUTING.md](../CONTRIBUTING.md), y los cambios de cada versión en [CHANGELOG.md](../CHANGELOG.md), ambos en coreano. Esta traducción no la ha revisado un hablante nativo, así que las correcciones son bienvenidas.
 
-[Licencia MIT](LICENSE), también para los dibujos y los iconos.
+[Licencia MIT](../LICENSE), también para los dibujos y los iconos.

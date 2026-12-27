@@ -1,10 +1,10 @@
 <!--
-這份說明有五種語言：README.md（韓文）、README.en.md、README.ja.md、README.zh-TW.md、README.es.md
+這份說明有五種語言：README.md（韓文）、docs/README.en.md、docs/README.ja.md、docs/README.zh-TW.md、docs/README.es.md
 修改其中一份時，請在同一個 commit 裡一併修改其他幾份。圖片裡的文字在 docs/story/語言.json，執行 node docs/story/build.mjs 可重新產生圖片。
 -->
-<p align="center"><a href="README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <b>繁體中文</b> · <a href="README.es.md">Español</a></p>
+<p align="center"><a href="../README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <b>繁體中文</b> · <a href="README.es.md">Español</a></p>
 
-<p align="center"><img src="icons/1-cat.png" width="180" alt="戴著耳機的貓，Non-Stop Sound 的標誌"></p>
+<p align="center"><img src="../icons/1-cat.png" width="180" alt="戴著耳機的貓，Non-Stop Sound 的標誌"></p>
 
 <h1 align="center">Non-Stop Sound</h1>
 
@@ -39,7 +39,7 @@
 
 ## 為什麼做這個 App
 
-<p align="center"><img src="docs/story/zh-TW.png" width="680" alt="一邊聽音樂一邊逛網頁，播放了貓咪影片。以前要自己暫停音樂，影片播完還要自己重新播放。有了 Non-Stop Sound，音樂會自動暫停，影片播完後自動接著播放。"></p>
+<p align="center"><img src="story/zh-TW.png" width="680" alt="一邊聽音樂一邊逛網頁，播放了貓咪影片。以前要自己暫停音樂，影片播完還要自己重新播放。有了 Non-Stop Sound，音樂會自動暫停，影片播完後自動接著播放。"></p>
 
 我一邊聽音樂一邊滑 Twitter，看到了一段貓咪影片。按下播放後音樂還在繼續，只好自己暫停音樂，再從頭看一次影片。影片播完後，音樂也得自己重新播放。
 
@@ -195,6 +195,6 @@
 
 ## 一起開發
 
-建置、測試和原始碼結構請看 [CONTRIBUTING.md](CONTRIBUTING.md)，各版本的變更請看 [CHANGELOG.md](CHANGELOG.md)，兩份都是韓文。這份翻譯尚未經過母語人士確認，歡迎協助修正。
+建置、測試和原始碼結構請看 [CONTRIBUTING.md](../CONTRIBUTING.md)，各版本的變更請看 [CHANGELOG.md](../CHANGELOG.md)，兩份都是韓文。這份翻譯尚未經過母語人士確認，歡迎協助修正。
 
-採用 [MIT 授權](LICENSE)，圖片和圖示也適用相同條款。
+採用 [MIT 授權](../LICENSE)，圖片和圖示也適用相同條款。

@@ -1,10 +1,10 @@
 <!--
-このページは5つの言語であります: README.md(韓国語)、README.en.md、README.ja.md、README.zh-TW.md、README.es.md
+このページは5つの言語であります: README.md(韓国語)、docs/README.en.md、docs/README.ja.md、docs/README.zh-TW.md、docs/README.es.md
 1つを直したら、残りも同じコミットで直してください。絵の中の文は docs/story/言語.json にあり、node docs/story/build.mjs で作り直せます。
 -->
-<p align="center"><a href="README.md">한국어</a> · <a href="README.en.md">English</a> · <b>日本語</b> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.es.md">Español</a></p>
+<p align="center"><a href="../README.md">한국어</a> · <a href="README.en.md">English</a> · <b>日本語</b> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.es.md">Español</a></p>
 
-<p align="center"><img src="icons/1-cat.png" width="180" alt="ヘッドホンをつけた猫、Non-Stop Sound のロゴ"></p>
+<p align="center"><img src="../icons/1-cat.png" width="180" alt="ヘッドホンをつけた猫、Non-Stop Sound のロゴ"></p>
 
 <h1 align="center">Non-Stop Sound</h1>
 
@@ -39,7 +39,7 @@
 
 ## なぜ作ったのか
 
-<p align="center"><img src="docs/story/ja.png" width="680" alt="音楽を聴きながらネットを見ていて、猫の動画を再生する。これまでは自分で音楽を止め、動画が終わるとまた自分で再生していた。Non-Stop Sound なら音楽が自動で止まり、動画が終わると自動で再開する。"></p>
+<p align="center"><img src="story/ja.png" width="680" alt="音楽を聴きながらネットを見ていて、猫の動画を再生する。これまでは自分で音楽を止め、動画が終わるとまた自分で再生していた。Non-Stop Sound なら音楽が自動で止まり、動画が終わると自動で再開する。"></p>
 
 音楽を聴きながら Twitter を見ていたら、猫の動画が流れてきました。再生しても音楽は鳴ったままなので、自分で音楽を止めて、動画を最初から見直しました。動画が終わったら、音楽もまた自分で再生しなければなりません。
 
@@ -195,6 +195,6 @@ Apple のコマンドラインツール(`xcode-select --install`)が必要です
 
 ## 開発に参加する
 
-ビルド、テスト、ソースの構成は [CONTRIBUTING.md](CONTRIBUTING.md) に、バージョンごとの変更は [CHANGELOG.md](CHANGELOG.md) にあります。どちらも韓国語です。この翻訳はネイティブの確認を受けていないので、修正を歓迎します。
+ビルド、テスト、ソースの構成は [CONTRIBUTING.md](../CONTRIBUTING.md) に、バージョンごとの変更は [CHANGELOG.md](../CHANGELOG.md) にあります。どちらも韓国語です。この翻訳はネイティブの確認を受けていないので、修正を歓迎します。
 
-[MIT ライセンス](LICENSE)です。絵とアイコンも同じ条件です。
+[MIT ライセンス](../LICENSE)です。絵とアイコンも同じ条件です。

@@ -1,10 +1,10 @@
 <!--
-This page exists in five languages: README.md (Korean), README.en.md, README.ja.md, README.zh-TW.md, README.es.md
+This page exists in five languages: README.md (Korean), docs/README.en.md, docs/README.ja.md, docs/README.zh-TW.md, docs/README.es.md
 When you change one, change the others in the same commit. The words in the picture are in docs/story/<language>.json; run node docs/story/build.mjs to redraw it.
 -->
-<p align="center"><a href="README.md">한국어</a> · <b>English</b> · <a href="README.ja.md">日本語</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.es.md">Español</a></p>
+<p align="center"><a href="../README.md">한국어</a> · <b>English</b> · <a href="README.ja.md">日本語</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.es.md">Español</a></p>
 
-<p align="center"><img src="icons/1-cat.png" width="180" alt="A cat wearing headphones, the Non-Stop Sound logo"></p>
+<p align="center"><img src="../icons/1-cat.png" width="180" alt="A cat wearing headphones, the Non-Stop Sound logo"></p>
 
 <h1 align="center">Non-Stop Sound</h1>
 
@@ -39,7 +39,7 @@ When you change one, change the others in the same commit. The words in the pict
 
 ## Why I made this
 
-<p align="center"><img src="docs/story/en.png" width="680" alt="You are browsing with music on and play a cat video. Until now you had to pause the music yourself and start it again when the video ended. With Non-Stop Sound the music pauses by itself and picks up again when the video ends."></p>
+<p align="center"><img src="story/en.png" width="680" alt="You are browsing with music on and play a cat video. Until now you had to pause the music yourself and start it again when the video ended. With Non-Stop Sound the music pauses by itself and picks up again when the video ends."></p>
 
 I was scrolling Twitter with music on when a cat video showed up. I hit play, but the music kept going, so I paused it myself and watched the video again from the start. When it ended, I had to start the music again myself, too.
 
@@ -195,6 +195,6 @@ To build and run the self-tests without installing, use `./build.sh --check`.
 
 ## Contributing
 
-Building, testing and the source layout are covered in [CONTRIBUTING.md](CONTRIBUTING.md), and changes in each version in [CHANGELOG.md](CHANGELOG.md). Both are in Korean. This translation hasn't been checked by a native speaker, so corrections are welcome.
+Building, testing and the source layout are covered in [CONTRIBUTING.md](../CONTRIBUTING.md), and changes in each version in [CHANGELOG.md](../CHANGELOG.md). Both are in Korean. This translation hasn't been checked by a native speaker, so corrections are welcome.
 
-Released under the [MIT License](LICENSE), including the pictures and icons.
+Released under the [MIT License](../LICENSE), including the pictures and icons.
