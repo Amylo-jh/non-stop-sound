@@ -8,6 +8,12 @@ struct AppIcon: Identifiable, Equatable {
 
     static let all = [
         AppIcon(file: "1-cat.png", name: "헤드폰 낀 고양이"),
+        AppIcon(file: "5-puppy.png", name: "헤드폰 낀 강아지"),
+        AppIcon(file: "6-hamster.png", name: "헤드폰 낀 햄스터"),
+        AppIcon(file: "7-bunny.png", name: "헤드폰 낀 토끼"),
+        AppIcon(file: "8-bear.png", name: "헤드폰 낀 곰"),
+        AppIcon(file: "9-panda.png", name: "헤드폰 낀 판다"),
+        AppIcon(file: "10-fox.png", name: "헤드폰 낀 여우"),
         AppIcon(file: "2-sunset-lp.png", name: "노을 LP"),
         AppIcon(file: "3-infinity.png", name: "네온 무한대"),
         AppIcon(file: "4-moon.png", name: "헤드폰 낀 달"),
