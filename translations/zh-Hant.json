@@ -23,7 +23,7 @@
     "seconds": "{count} 秒",
     "seconds_exact": "{number} 秒",
     "at_least": "{level} 以上",
-    "testing": "{app}（測試中）"
+    "testing": "{app}（實驗性）"
   },
   "page": {
     "_about": "Page names in the sidebar and menu bar. Keep them short",

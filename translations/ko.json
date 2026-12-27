@@ -23,7 +23,7 @@
     "seconds": "{count}초",
     "seconds_exact": "{number}초",
     "at_least": "{level} 이상",
-    "testing": "{app} (시험 중)"
+    "testing": "{app} (실험 기능)"
   },
   "page": {
     "_about": "왼쪽 목록과 위쪽 메뉴에 보이는 화면 이름. 짧아야 한다",

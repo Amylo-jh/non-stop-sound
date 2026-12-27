@@ -26,7 +26,7 @@
     },
     "seconds_exact": "{number} s",
     "at_least": "{level} or louder",
-    "testing": "{app} (in testing)"
+    "testing": "{app} (experimental)"
   },
   "page": {
     "_about": "Page names in the sidebar and menu bar. Keep them short",
