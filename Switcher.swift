@@ -87,13 +87,19 @@ struct Switcher {
             pausedSince = nil
             return (.pause, [])
         }
+        return (.play, takeOver(now: now))
+    }
+
+    /// 사용자가 음악을 직접 틀었다. 지금 소리 나는 앱들을 봐준다. 크롬의 다른 탭은 봐주지 않으므로 그 소리가 그친 뒤에 튼다.
+    mutating func takeOver(now: Date) -> Set<String> {
+        if chromeSounding { return [] }
         let forgiven = blockers.union(heard.keys).subtracting([Self.chrome])
         for id in forgiven { excused[id] = now; heard[id] = nil }
         musicShouldPlay = true
         blockers = []
         quietSince = nil
         pausedSince = nil
-        return (.play, forgiven)
+        return forgiven
     }
 
     static func selfTest() -> Bool {
@@ -165,6 +171,16 @@ struct Switcher {
         check(tab, 301, false, "크롬 탭: 멈춘다")
         expect(true, 301, .pause, "크롬 탭: 멈춘 것을 확인한다")
         expect(false, 305, .pause, "크롬 탭 소리에는 직접 틀어도 다시 멈춘다")
+        s = Switcher()
+        s.start(playing: true)
+        check(a, 400, true, "메뉴에서 다시 재생: 소리 시작")
+        check(a, 401, false, "메뉴에서 다시 재생: 멈춰 있음")
+        _ = s.takeOver(now: Date(timeIntervalSince1970: 401))
+        check(a, 403, true, "메뉴에서 다시 재생하면 지금 소리 나는 앱을 봐준다")
+        check(["A": 1.0, chrome: 1.0], 404, true, "메뉴에서 다시 재생: 크롬 탭 소리 시작")
+        check(["A": 1.0, chrome: 1.0], 405, false, "메뉴에서 다시 재생: 크롬 탭 소리에 멈춘다")
+        _ = s.takeOver(now: Date(timeIntervalSince1970: 405))
+        check(["A": 1.0, chrome: 1.0], 406, false, "크롬 탭 소리가 나는 동안에는 다시 재생을 골라도 기다린다")
         return ok
     }
 }
