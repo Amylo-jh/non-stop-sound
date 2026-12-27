@@ -8,6 +8,10 @@ struct MusicState: Decodable {
     let paused: Bool
     let blocked: Bool    // 크롬이 자동 재생을 막았는지
     let title: String
+    var version: String? = nil      // 1.5까지의 확장은 보내지 않는다
+    var stop: String? = nil         // 멈춰 있는 까닭 (Hold.Stop)
+
+    var why: Hold.Stop { stop.flatMap(Hold.Stop.init) ?? .unknown }
 }
 
 /// 크롬 확장과의 연결. 크롬이 이 실행 파일을 한 번 더 띄우면(relay) 그 입출력을 앱의 소켓으로 이어 준다.
@@ -21,7 +25,7 @@ final class Bridge {
 
     private var client: Int32 = -1            // 메인 스레드에서만 쓴다
     private var state: MusicState?
-    private var stateAt = Date.distantPast
+    private(set) var stateAt = Date.distantPast
     private var lastSent = ""
     private var sentAt = Date.distantPast
 
@@ -50,11 +54,22 @@ final class Bridge {
         }
     }
 
-    func send(_ want: String) {
-        guard client >= 0, want != lastSent || Date().timeIntervalSince(sentAt) >= 1 else { return }
-        lastSent = want
+    /// start: 멈춰 있는 음악을 튼다. 새 확장은 이것이 있을 때에만 틀고, 예전 확장은 want만 본다.
+    /// hurry: 1초를 기다리지 않고 바로 묻는다.
+    func send(_ want: String, start: Bool = false, hurry: Bool = false) {
+        let body = "{\"want\":\"\(want)\",\"start\":\(start)}"
+        guard body != lastSent || hurry || Date().timeIntervalSince(sentAt) >= 1 else { return }
+        write(body)
+    }
+
+    /// 확장에게 스스로 다시 읽으라고 한다.
+    func reloadExtension() { write("{\"want\":\"none\",\"reload\":true}") }
+
+    private func write(_ text: String) {
+        guard client >= 0 else { return }
+        lastSent = text
         sentAt = Date()
-        let body = Data("{\"want\":\"\(want)\"}".utf8)
+        let body = Data(text.utf8)
         var size = UInt32(body.count).littleEndian
         _ = Self.writeAll(client, Data(bytes: &size, count: 4) + body)
     }

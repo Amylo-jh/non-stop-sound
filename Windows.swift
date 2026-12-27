@@ -90,6 +90,7 @@ struct StatusLine: Identifiable, Equatable {
 /// 연결 및 권한 상태를 만드는 데 쓰는, 지금 실제로 확인한 값들.
 struct StatusFacts {
     var connected = false
+    var outdated = false                // 크롬에서 예전 확장이 돌고 있는지
     var open = false
     var hasSong = false
     var blocked = false
@@ -102,12 +103,13 @@ struct StatusFacts {
     var readings: [Reading] = []        // 지금 출력을 열어 둔 앱들
 
     /// 왼쪽 목록에 경고를 붙일지. 직접 끄거나 다른 기기를 쓰는 것은 문제가 아니다.
-    var needsAttention: Bool { !connected || !granted || !open || !hasSong || blocked }
+    var needsAttention: Bool { !connected || outdated || !granted || !open || !hasSong || blocked }
 
     var lines: [StatusLine] {
         var result: [StatusLine] = []
         result.append(connected
-            ? StatusLine(id: "크롬 확장 프로그램", ok: true, value: "연결됨")
+            ? StatusLine(id: "크롬 확장 프로그램", ok: !outdated, value: outdated ? "연결됨, 새로고침 필요" : "연결됨",
+                         advice: outdated ? ExtensionUpdate.steps : nil)
             : StatusLine(id: "크롬 확장 프로그램", ok: false, value: "연결 안 됨",
                          advice: "크롬이 켜져 있는지 확인하고, 처음이면 아래 순서대로 추가해 주세요."))
         let music = "YouTube Music"
@@ -166,6 +168,9 @@ struct StatusFacts {
         let bad = StatusFacts(power: .off)
         check(bad.lines.count == 5 && bad.lines.allSatisfy { !$0.ok && $0.advice != nil }, "문제마다 할 일을 알려 준다")
         check(!good.needsAttention && bad.needsAttention, "연결이나 권한에 문제가 있으면 목록에 표시한다")
+        var old = good
+        old.outdated = true
+        check(old.needsAttention && old.lines[0].advice?.contains("chrome://extensions") == true && old.lines[1].ok, "예전 확장이면 새로고침 방법을 알려 준다")
         check(bad.lines[1].value == "확인할 수 없음", "연결되지 않으면 음악 상태를 추측하지 않는다")
         return ok
     }

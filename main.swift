@@ -6,7 +6,7 @@ if Bridge.isRelay { Bridge.relay() }
 if CommandLine.arguments.contains("--self-test") {
     let passed = [Switcher.selfTest(), Log.selfTest(), Power.selfTest(), StatusFacts.selfTest(),
                   Reading.selfTest(), SoundLog.selfTest(), Activity.selfTest(), SoundOrder.selfTest(),
-                  AppIcon.selfTest()]
+                  AppIcon.selfTest(), Hold.selfTest(), ExtensionUpdate.selfTest()]
     exit(passed.contains(false) ? 1 : 0)
 }
 if CommandLine.arguments.contains("--icons") { AppIcon.all.forEach { print($0.file) }; exit(0) }      // build.sh가 쓴다
@@ -24,6 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let bridge = Bridge()
     private let listener = Listener()
     private var switcher = Switcher()
+    private var hold = Hold()
+    private var heldAt = Date.distantPast               // 메뉴 막대에 글자를 보이기 시작한 때
+    private var output: String?                         // 마지막으로 본 출력 기기 uid
+    private var update = ExtensionUpdate.current
+    private var installedExtension: String?
     private var soundLog = SoundLog()
     private var limiter = LineLimiter()
     private var readings: [Reading] = []
@@ -43,7 +48,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var openedMusic = false
     private var refreshedAt = Date.distantPast
     private(set) var stateText = ""
-    private var activityNow = Activity.setup
+    private(set) var activityNow = Activity.setup
+    private var barNow = ""
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     /// 지금 소리가 나는 앱들. 소리를 확인하지 않는 동안에는 nil이다.
     private(set) var sounding: [SoundingApp]?
@@ -77,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         Log.shared.add("앱 시작 \(Self.version)")
         settings.applyLog()
+        settings.onSwitch = { [weak self] in self?.release("자동 전환을 껐다 켬") }
         bridge.start()
         let t = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
@@ -102,13 +109,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             for (key, skipped) in limiter.expired(now: Date()) { Log.shared.add("\(key): 1분 동안 비슷한 기록 \(skipped)줄을 줄였습니다") }
             note("output", "출력 기기: " + (Audio.currentOutput()?.name ?? "없음"))
         }
+        let output = Audio.currentOutput()
+        watchOutput(output)
+        checkExtension()
         guard settings.setupDone else { return idle(.setup) }
         switch settings.power(at: Date()) {
         case .on: break
         case .off: return idle(.off)
         case .paused(let end): return idle(.paused(end))
         }
-        let output = Audio.currentOutput()
         guard settings.allows(output) else { return idle(.waitingDevice(output?.name)) }
         guard let music = bridge.music else {
             wasActive = false
@@ -125,6 +134,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         note("music", "음악 탭: " + (!music.open ? "열려 있지 않음" : !music.hasSong ? "고른 곡 없음"
             : music.blocked ? "크롬이 자동 재생을 막음" : music.paused ? "멈춤" : "재생 중"), limited: "음악 탭")
 
+        // 예전 확장은 멈춘 까닭을 알려 주지 않으므로 전처럼 계속 틀기만 한다.
+        let step = music.version == nil ? .go : changeHold(leaving: "YouTube Music에서 재생함") {
+            $0.update(paused: music.paused, stop: music.why, wanted: switcher.musicShouldPlay, at: bridge.stateAt)
+        }
+
         // 크롬 소리는 탭을 구분할 수 있는 확장이 알려 준다.
         let running = Audio.runningSources().filter { !Self.isChrome($0.value.id) }
         for s in running.values where settings.apps[s.id] != s.name { settings.apps[s.id] = s.name }
@@ -138,7 +152,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let audible = Dictionary(uniqueKeysWithValues: names.map { ($0.id, settings.delay($0.id)) })
         let before = switcher
         var play = switcher.update(audible: audible, now: now)
-        if before.musicShouldPlay && !play {
+        if step == .hold {
+            // 멈춰 둔 음악은 다른 소리와 상관없이 그대로다.
+        } else if before.musicShouldPlay && !play {
             decide("음악 멈춤: " + soundLog.reason(switcher.blockers, rule: rule))
         } else if !before.musicShouldPlay && play {
             let who = before.blockers.sorted().map { settings.apps[$0] ?? $0 }.joined(separator: ", ")
@@ -150,15 +166,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let who = excused.sorted().map { settings.apps[$0] ?? $0 }.joined(separator: ", ")
             decide("직접 재생 감지: \(who) 소리가 나도 음악을 계속 재생합니다. 5초 넘게 조용해지면 평소 규칙으로 돌아갑니다")
         }
-        note("order", "음악 탭에 지시: " + (order == .play ? "재생" : order == .pause ? "멈춤" : "없음 (직접 트는지 지켜봄)"), limited: "음악 탭에 지시")
+        note("order", "음악 탭에 지시: " + (step == .hold ? "없음 (멈춰 둠)" : step == .wait ? "없음 (멈춘 까닭을 확인하는 중)" : order == .play ? "재생" : order == .pause ? "멈춤" : "없음 (직접 트는지 지켜봄)"), limited: "음악 탭에 지시")
         sounding = heard.map { SoundingApp(id: $0.id, name: $0.name, blocking: !play && switcher.blockers.contains($0.id)) }
             .sorted { $0.name < $1.name }
+        if let reason = hold.reason {
+            bridge.send("none")
+            return setState(.held(reason), listening: true)
+        }
         guard play else {
             bridge.send(order.rawValue)
             let list = names.map(\.name).sorted()
             return setState(list.isEmpty ? .resuming : .holding(list), listening: true)
         }
-        bridge.send("play")
+        if step == .wait { bridge.send("none", hurry: hold.checking) }
+        else { bridge.send("play", start: music.paused) }
         if !music.open {
             if !openedMusic { openedMusic = true; openMusic() }
             setState(.openMusic, listening: true)
@@ -171,10 +192,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    // MARK: 멈춰 두기
+
+    /// 멈춰 두기가 시작되거나 끝나면 기록하고, 시작할 때 메뉴 막대에 잠깐 알린다.
+    @discardableResult
+    private func changeHold<T>(leaving why: String, _ change: (inout Hold) -> T) -> T {
+        let before = hold.reason
+        let result = change(&hold)
+        if let reason = hold.reason, reason != before {
+            heldAt = Date()
+            Log.shared.add("음악을 멈춰 둠: " + reason.why)
+        } else if before != nil, hold.reason == nil {
+            Log.shared.add("음악 멈춰 두기 끝: " + why)
+        }
+        return result
+    }
+
+    private func release(_ why: String) { changeHold(leaving: why) { $0.release() } }
+
+    /// 메뉴나 재생 화면에서 음악을 다시 튼다.
+    func replay() {
+        release("음악 다시 재생을 고름")
+        _ = switcher.takeOver(now: Date())
+        if bridge.music?.open == false { openMusic() }
+        tick()
+    }
+
+    private func watchOutput(_ now: OutputDevice?) {
+        defer { output = now?.uid }
+        guard output != nil, output != now?.uid else { return }
+        changeHold(leaving: "출력 기기가 바뀌면서 멈춘 것이었음") { $0.outputChanged(at: Date()) }
+    }
+
+    /// 설치된 폴더의 확장이 더 새것이면 다시 읽게 한다. 같은 버전으로는 한 번만 지시한다.
+    private func checkExtension() {
+        guard let music = bridge.music else { installedExtension = nil; update = .current; return }
+        if installedExtension == nil { installedExtension = ExtensionUpdate.installedVersion() ?? "" }
+        update = ExtensionUpdate.check(running: music.version, installed: installedExtension, asked: settings.askedExtension)
+        note("extension", "크롬 확장 프로그램 버전: " + (music.version ?? "1.5 이하") + (update == .manual ? " (크롬에서 새로고침 필요)" : ""))
+        guard update == .ask else { return }
+        settings.askedExtension = installedExtension
+        Log.shared.add("크롬 확장 프로그램에 새 버전을 다시 읽으라고 함")
+        bridge.reloadExtension()
+    }
+
     /// 쉬는 상태로 들어갈 때 한 번 음악을 멈추고, 그 뒤로는 사용자가 직접 틀어도 건드리지 않는다.
     private func idle(_ activity: Activity) {
         if wasActive { pauseUntil = Date().addingTimeInterval(2) }
         wasActive = false
+        hold.idle()
+        // 쉬는 동안에도 YouTube Music에서 직접 틀면 멈춰 두기가 끝난다.
+        if hold.reason != nil, let music = bridge.music, !music.paused { changeHold(leaving: "YouTube Music에서 재생함") { $0.played() } }
         sounding = nil
         quiet()
         bridge.send(Date() < pauseUntil ? "pause" : "none")
@@ -210,17 +278,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         activityNow = activity
         let deaf = listening && !settings.meterGranted
         let text = activity.text + (deaf ? " · 다른 앱 소리는 감지 못 함" : "")
-        if stateText != text {
+        let bar = activity.bar(deaf: deaf, heldFor: Date().timeIntervalSince(heldAt))
+        if stateText != text || barNow != bar.icon + bar.title {
             stateText = text
-            let image = NSImage(systemSymbolName: deaf ? "exclamationmark.triangle" : activity.icon, accessibilityDescription: text)
+            barNow = bar.icon + bar.title
+            let image = NSImage(systemSymbolName: bar.icon, accessibilityDescription: text)
             image?.isTemplate = true
             item.button?.image = image
+            item.button?.imagePosition = bar.title.isEmpty ? .imageOnly : .imageLeading
+            item.button?.title = bar.title
             item.button?.toolTip = text
         }
         // 곡 제목은 기록하지 않는다. 음악을 멈추고 튼 까닭은 decide()가 따로 남긴다.
         let line: String
         switch activity {
-        case .playing, .holding, .resuming: line = ""
+        case .playing, .holding, .resuming, .held: line = ""
         default: line = activity.text
         }
         if line != lastLog { lastLog = line; if !line.isEmpty { Log.shared.add(line) } }
@@ -271,7 +343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if model[keyPath: path] != value { model[keyPath: path] = value }
         }
         let output = Audio.currentOutput(), music = bridge.music
-        let facts = StatusFacts(connected: music != nil, open: music?.open ?? false, hasSong: music?.hasSong ?? false,
+        let facts = StatusFacts(connected: music != nil, outdated: update == .manual, open: music?.open ?? false, hasSong: music?.hasSong ?? false,
                                 blocked: music?.blocked ?? false, granted: MeterPermission.isGranted, output: output?.name,
                                 chosen: settings.allows(output), setupDone: settings.setupDone,
                                 power: settings.shownPower, needsRestart: MeterPermission.needsRestart, readings: readings)
@@ -312,8 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func quit() { NSApp.terminate(nil) }
 
     func revealExtension() {
-        NSWorkspace.shared.activateFileViewerSelecting([FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Applications/NonStopSound-extension")])
+        NSWorkspace.shared.activateFileViewerSelecting([ExtensionUpdate.folder])
     }
 
     func openLogFolder() { NSWorkspace.shared.open(URL(fileURLWithPath: settings.logFolder)) }

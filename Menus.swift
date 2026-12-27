@@ -78,7 +78,11 @@ extension AppDelegate {
 
     func playbackItems() -> [NSMenuItem] {
         let power = settings.power(at: Date())
-        var items: [NSMenuItem] = [
+        var items: [NSMenuItem] = []
+        if let hold = activityNow.hold {
+            items += [.label(hold.why), ActionItem("음악 다시 재생") { [weak self] in self?.replay() }, .separator()]
+        }
+        items += [
             ActionItem("자동 전환", on: power.isOn) { [weak self] in self?.settings.setEnabled(!power.isOn) },
         ]
         if let end = power.end {
@@ -248,6 +252,9 @@ extension AppDelegate {
 
     앱별 소리
     앱 소리 메뉴에서 앱마다 무시하거나, 정한 시간 이상 소리가 이어질 때만 음악을 멈추게 할 수 있습니다. 다른 앱 때문에 멈춘 음악을 직접 틀면 그 앱이 5초 넘게 조용해질 때까지 계속 재생합니다. 크롬의 다른 탭 소리에는 적용되지 않습니다.
+
+    음악을 직접 멈출 때
+    YouTube Music에서 직접 멈추거나 플레이리스트가 끝나면 메뉴 막대에 잠깐 알려 주고 멈춰 둡니다. YouTube Music에서 다시 틀거나 메뉴의 '음악 다시 재생'을 고르면 이어집니다. 끝난 플레이리스트는 처음부터 다시 재생합니다.
 
     잘 안 될 때
     도움말 > 연결 및 권한 상태에서 문제와 할 일을 확인하세요.

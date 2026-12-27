@@ -32,6 +32,7 @@ enum Page: String, CaseIterable, Identifiable {
 enum Activity: Equatable {
     case setup, off, paused(Date), waitingDevice(String?), waitingChrome
     case holding([String]), resuming, openMusic, pickSong, blocked, playing(String)
+    case held(Hold.Reason)
 
     var text: String {
         switch self {
@@ -46,6 +47,7 @@ enum Activity: Equatable {
         case .pickSong: return "YouTube Music에서 첫 곡을 골라 주세요"
         case .blocked: return "YouTube Music 창을 한 번 클릭해 주세요"
         case .playing(let title): return "♪ " + title
+        case .held(let reason): return reason.title
         }
     }
 
@@ -64,6 +66,7 @@ enum Activity: Equatable {
         case .pickSong: return "한 곡을 재생하면 그다음부터 이어서 재생합니다."
         case .blocked: return "크롬이 자동 재생을 막았습니다. 창을 한 번 클릭하면 풀립니다."
         case .playing: return "음악 재생 중입니다. 다른 소리가 나면 멈춥니다."
+        case .held(let reason): return reason.why + ". YouTube Music에서 틀거나 '음악 다시 재생'을 누를 때까지 멈춰 둡니다."
         }
     }
 
@@ -73,13 +76,30 @@ enum Activity: Equatable {
         case .waitingChrome, .blocked: return "exclamationmark.triangle"
         case .holding, .resuming: return "speaker.wave.2"
         case .openMusic, .pickSong, .playing: return "music.note"
+        case .held: return "pause.circle.fill"
         }
+    }
+
+    var hold: Hold.Reason? { if case .held(let reason) = self { return reason } else { return nil } }
+
+    static let flash: TimeInterval = 5
+
+    /// 메뉴 막대에 보일 그림과 글자. 글자는 멈춰 둔 직후 잠깐만 보인다.
+    func bar(deaf: Bool, heldFor: TimeInterval) -> (icon: String, title: String) {
+        guard let hold else { return (deaf ? "exclamationmark.triangle" : icon, "") }
+        return (icon, heldFor < Self.flash ? hold.title : "")
     }
 
     static func selfTest() -> Bool {
         let passed = Activity.waitingDevice("A").detail.contains("(A)") && Activity.holding(["A", "B"]).text == "A, B 소리 재생 중"
         print("\(passed ? "ok  " : "FAIL") 상태 문구: 기다리는 기기와 음악을 멈춘 앱을 알려 준다")
-        return passed
+        let held = Activity.held(.owner), ended = Activity.held(.ended)
+        let bar = held.bar(deaf: true, heldFor: 4.9) == ("pause.circle.fill", "음악 일시정지됨")
+            && ended.bar(deaf: false, heldFor: 0) == ("pause.circle.fill", "플레이리스트 끝")
+            && held.bar(deaf: false, heldFor: 5) == ("pause.circle.fill", "")
+            && Activity.playing("곡").bar(deaf: false, heldFor: 0) == ("music.note", "")
+        print("\(bar ? "ok  " : "FAIL") 상태 문구: 멈춰 두면 메뉴 막대에 5초 동안 글자를, 그 뒤에는 그림만 보인다")
+        return passed && bar
     }
 }
 

@@ -87,6 +87,15 @@ final class Settings: ObservableObject {
         Log.shared.add("잠시 끄기 시작 (\(Power.clock(end))까지)")
     }
 
+    /// 직접 켜거나 끈 것을 알린다.
+    var onSwitch: (() -> Void)?
+
+    /// 확장에게 이미 다시 읽으라고 한 버전.
+    var askedExtension: String? {
+        get { defaults.string(forKey: "askedExtension") }
+        set { defaults.set(newValue, forKey: "askedExtension") }
+    }
+
     /// 직접 켜거나 끄면 잠시 끄기도 끝난다.
     func setEnabled(_ on: Bool) {
         if pausedUntil != nil {
@@ -94,6 +103,7 @@ final class Settings: ObservableObject {
             Log.shared.add("잠시 끄기를 직접 끝냄")
         }
         enabled = on
+        onSwitch?()
     }
 
     func chooseIcon(_ file: String) {

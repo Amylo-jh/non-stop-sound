@@ -108,6 +108,9 @@ private struct PlaybackPage: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
+            if model.activity.hold != nil {
+                LabeledContent("음악") { Button("음악 다시 재생") { app.replay() }.buttonStyle(.borderedProminent) }
+            }
         }
         Section {
             Toggle("자동 전환", isOn: Binding(get: { power.isOn }, set: { settings.setEnabled($0) }))
@@ -127,7 +130,7 @@ private struct PlaybackPage: View {
             }
         }
         Section {
-            LabeledContent("음악") { Button("YouTube Music 열기") { app.openMusic() } }
+            LabeledContent("YouTube Music") { Button("YouTube Music 열기") { app.openMusic() } }
         }
     }
 }
