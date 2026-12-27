@@ -2,6 +2,10 @@
 # 사용법: ./build.sh  ->  ~/Applications/Non-Stop Sound.app
 set -euo pipefail
 cd "$(dirname "$0")"
+# 크롬은 manifest.json에 적힌 아이콘이 하나라도 없으면 확장을 거부한다. 설치하기 전에 확인한다.
+for icon in $(grep -o '"icons/[^"]*"' extension/manifest.json | tr -d '"' | sort -u); do
+  [ -f "extension/$icon" ] || { echo "확장 아이콘이 없습니다: extension/$icon (README의 '크롬 확장 프로그램 아이콘' 참고)" >&2; exit 1; }
+done
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 app="$work/Non-Stop Sound.app"
 mkdir -p "$app/Contents/MacOS" "$HOME/Applications"

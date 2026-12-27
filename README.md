@@ -65,6 +65,14 @@ YouTube Music에서 다시 틀거나, 메뉴와 재생 화면의 **음악 다시
 3. `~/Applications/NonStopSound-extension` 폴더를 그 페이지로 끌어다 놓습니다.
 4. 앱 창의 **연결 및 권한** 에서 크롬 확장 프로그램이 **연결됨** 으로 바뀌는지 확인합니다. 30초쯤 걸릴 수 있습니다.
 
+### 크롬 확장 프로그램 아이콘
+
+`extension/icons` 의 그림은 기본 앱 아이콘에서 투명한 여백을 잘라 만듭니다. 앱에서 다른 아이콘을 골라도 바뀌지 않습니다. 기본 아이콘을 바꿨다면 아래로 다시 만듭니다.
+
+```bash
+swift tools/extension-icons.swift icons/1-cat.png extension/icons
+```
+
 ### 확장 프로그램 업데이트
 
 끌어다 놓은 확장 프로그램은 폴더가 바뀌어도 다시 읽기 전까지 예전 코드로 동작합니다. 1.6부터는 폴더에 더 새로운 버전이 있으면 앱이 확장 프로그램에게 스스로 다시 읽으라고 합니다. 버전마다 한 번만 지시합니다.
@@ -95,6 +103,7 @@ YouTube Music에서 다시 틀거나, 메뉴와 재생 화면의 **음악 다시
 | `SoundLog.swift` | 앱별 소리 시작과 끝을 로그 줄로 만들고 반복을 줄임 |
 | `Info.plist` | 앱 정보와 권한 안내 문구 |
 | `build.sh` | 빌드, 자체 테스트, 설치 |
+| `tools/extension-icons.swift` | 앱 아이콘으로 확장 프로그램 아이콘 만들기 |
 | `extension/manifest.json` | 확장 프로그램 정보와 권한 |
 | `extension/background.js` | YouTube Music 탭 재생과 멈춤, 멈춘 까닭 확인, 다른 탭의 소리 감지 |
 
