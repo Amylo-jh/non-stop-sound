@@ -24,6 +24,10 @@ final class Settings: ObservableObject {
     @Published var rules: [String: Double] { didSet { defaults.set(rules, forKey: "rules") } }         // 앱 id -> 초
     @Published var apps: [String: String] { didSet { defaults.set(apps, forKey: "apps") } }            // 소리를 낸 적 있는 앱
 
+    @Published var logToFile: Bool { didSet { defaults.set(logToFile, forKey: "logToFile"); applyLog() } }
+    @Published var logFolder: String { didSet { defaults.set(logFolder, forKey: "logFolder"); applyLog() } }
+    @Published var logLimit: Int { didSet { defaults.set(logLimit, forKey: "logLimit"); applyLog() } }                // MB
+
     @Published private(set) var rows: [DeviceRow] = []
     @Published private(set) var chromeConnected = false
     @Published private(set) var meterGranted = false
@@ -36,6 +40,9 @@ final class Settings: ObservableObject {
         devices = defaults.dictionary(forKey: "devices") as? [String: String] ?? [:]
         rules = defaults.dictionary(forKey: "rules") as? [String: Double] ?? [:]
         apps = defaults.dictionary(forKey: "apps") as? [String: String] ?? [Switcher.chrome: "Google Chrome"]
+        logToFile = defaults.bool(forKey: "logToFile")
+        logFolder = defaults.string(forKey: "logFolder") ?? Log.defaultFolder.path
+        logLimit = defaults.object(forKey: "logLimit") as? Int ?? 5
         // 1.0에서 무시하도록 고른 앱을 옮긴다.
         if let old = defaults.dictionary(forKey: "ignored") as? [String: String] {
             for (id, name) in old { rules[id] = Self.ignore; apps[id] = name }
@@ -50,6 +57,18 @@ final class Settings: ObservableObject {
 
     /// 원격 데스크톱은 짧은 경고음이 잦아 기본값을 길게 둔다.
     func delay(_ id: String) -> Double { rules[id] ?? (id == "com.microsoft.rdc.macos" ? 3 : 1) }
+
+    /// 앱의 규칙을 바꾸고 기록한다.
+    func setRule(_ id: String, _ seconds: Double) {
+        guard delay(id) != seconds else { return }
+        rules[id] = seconds
+        let label = Self.delays.first { $0.0 == seconds }?.1 ?? "\(seconds)초"
+        Log.shared.add("앱별 소리 규칙: \(apps[id] ?? id) \(label)")
+    }
+
+    func applyLog() {
+        Log.shared.configure(folder: logToFile ? URL(fileURLWithPath: logFolder) : nil, limit: logLimit * 1_000_000)
+    }
 
     func allows(_ output: OutputDevice?) -> Bool {
         allDevices || output.map { devices[$0.uid] != nil } == true
@@ -129,6 +148,7 @@ enum TestTone {
 
 struct SettingsView: View {
     @ObservedObject var settings: Settings
+    @ObservedObject var log = Log.shared
     let done: () -> Void
 
     private let extensionFolder = FileManager.default.homeDirectoryForCurrentUser
@@ -167,7 +187,7 @@ struct SettingsView: View {
 
                 Section {
                     ForEach(settings.apps.sorted { $0.value < $1.value }, id: \.key) { id, name in
-                        Picker(name, selection: Binding(get: { settings.delay(id) }, set: { settings.rules[id] = $0 })) {
+                        Picker(name, selection: Binding(get: { settings.delay(id) }, set: { settings.setRule(id, $0) })) {
                             ForEach(Settings.delays, id: \.0) { Text($0.1).tag($0.0) }
                         }
                     }
@@ -175,6 +195,27 @@ struct SettingsView: View {
                     Text("앱별 소리")
                 } footer: {
                     Text("소리가 고른 시간 이상 이어질 때만 음악을 멈춥니다. 소리를 낸 앱은 자동으로 목록에 추가됩니다.")
+                }
+
+                Section {
+                    Toggle("로그를 파일로 저장", isOn: $settings.logToFile)
+                    if settings.logToFile {
+                        LabeledContent("폴더") {
+                            Text((settings.logFolder as NSString).abbreviatingWithTildeInPath)
+                                .lineLimit(1).truncationMode(.middle)
+                            Button("바꾸기…", action: chooseLogFolder)
+                        }
+                        Picker("최대 용량", selection: $settings.logLimit) {
+                            ForEach([1, 5, 20], id: \.self) { Text("\($0) MB").tag($0) }
+                        }
+                        if let problem = log.problem {
+                            Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Color.orange)
+                        }
+                    }
+                } header: {
+                    Text("로그")
+                } footer: {
+                    Text("끄면 최근 1 MB까지만 메모리에 두고, 앱을 종료하면 사라집니다. 상태와 앱 이름만 남기며 곡 제목은 남기지 않습니다.")
                 }
             }
             .formStyle(.grouped)
@@ -188,6 +229,16 @@ struct SettingsView: View {
             .padding(12)
         }
         .frame(width: 520, height: 640)
+    }
+
+    private func chooseLogFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.directoryURL = URL(fileURLWithPath: settings.logFolder)
+        panel.prompt = "선택"
+        if panel.runModal() == .OK, let url = panel.url { settings.logFolder = url.path }
     }
 
     private func device(_ row: DeviceRow) -> some View {

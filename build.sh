@@ -7,7 +7,7 @@ app="$work/Non-Stop Sound.app"
 mkdir -p "$app/Contents/MacOS" "$HOME/Applications"
 cp Info.plist "$app/Contents/Info.plist"
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.4" \
-  main.swift Audio.swift Meter.swift Switcher.swift Bridge.swift Settings.swift -o "$app/Contents/MacOS/NonStopSound"
+  main.swift Audio.swift Meter.swift Switcher.swift Bridge.swift Settings.swift Log.swift -o "$app/Contents/MacOS/NonStopSound"
 "$app/Contents/MacOS/NonStopSound" --self-test
 codesign --force --sign - "$app"
 rm -rf "$HOME/Applications/Non-Stop Sound.app"

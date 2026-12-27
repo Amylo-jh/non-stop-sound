@@ -4,7 +4,8 @@ import SwiftUI
 
 if Bridge.isRelay { Bridge.relay() }
 if CommandLine.arguments.contains("--self-test") {
-    exit(Switcher.selfTest() ? 0 : 1)
+    let passed = [Switcher.selfTest(), Log.selfTest()]
+    exit(passed.contains(false) ? 1 : 0)
 }
 if CommandLine.arguments.contains("--list") {
     for d in Audio.outputDevices() { print("출력 기기:", d.name, d.kind.rawValue, d == Audio.currentOutput() ? "(현재)" : "") }
@@ -31,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var refreshedAt = Date.distantPast
     private var stateText = ""
     private var lastLog = ""
+    private var noted: [String: String] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings) { [weak self] in
@@ -46,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         item.menu = menu
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "소리 감지")
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        Log.shared.add("앱 시작 \(version)")
+        settings.applyLog()
         bridge.start()
         let t = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
@@ -65,6 +70,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if Date().timeIntervalSince(refreshedAt) > 1 {
             refreshedAt = Date()
             settings.refresh(chromeConnected: bridge.music != nil)
+            note("chrome", "크롬 확장 프로그램 " + (settings.chromeConnected ? "연결됨" : "연결 안 됨"))
+            note("meter", "소리 측정 권한 " + (settings.meterGranted ? "허용됨" : "허용되지 않음"))
+            note("output", "출력 기기: " + (Audio.currentOutput()?.name ?? "없음"))
         }
         guard settings.setupDone else { return idle("설정을 마쳐 주세요") }
         guard settings.enabled else { return idle("자동 전환 꺼짐") }
@@ -128,22 +136,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.button?.toolTip = text
         }
         let line = log ?? text
-        if line != lastLog { lastLog = line; writeLog(line) }
+        if line != lastLog { lastLog = line; Log.shared.add(line) }
     }
 
-    private func writeLog(_ line: String) {
-        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/NonStopSound.log")
-        let text = "\(ISO8601DateFormatter().string(from: Date())) \(line)\n"
-        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 500_000 {
-            try? FileManager.default.removeItem(at: url)
-        }
-        if let handle = try? FileHandle(forWritingTo: url) {
-            handle.seekToEndOfFile()
-            handle.write(Data(text.utf8))
-            try? handle.close()
-        } else {
-            try? Data(text.utf8).write(to: url)
-        }
+    /// 값이 바뀐 때에만 기록한다.
+    private func note(_ key: String, _ line: String) {
+        guard noted[key] != line else { return }
+        noted[key] = line
+        Log.shared.add(line)
     }
 
     // MARK: 메뉴
