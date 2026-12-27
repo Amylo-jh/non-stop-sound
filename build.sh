@@ -12,7 +12,7 @@ done
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 app="$work/Non-Stop Sound.app"
 mkdir -p "$app/Contents/MacOS"
-cp Info.plist "$app/Contents/Info.plist"
+cp app/Info.plist "$app/Contents/Info.plist"
 # 빌드 번호는 만든 때(UTC+9)다. CFBundleVersion에는 숫자와 점만 쓸 수 있어 밑줄이 든 것은 따로 넣는다.
 stamp="${NSS_STAMP:-$(TZ=KST-9 date +%Y%m%d_%H%M)}"
 plutil -replace CFBundleVersion -string "${stamp/_/.}" "$app/Contents/Info.plist"
@@ -20,7 +20,7 @@ plutil -replace NSSBuild -string "$stamp" "$app/Contents/Info.plist"
 binary="$app/Contents/MacOS/NonStopSound"
 compile() {
   swiftc -O -swift-version 5 -target "$1-apple-macos14.4" \
-    main.swift Audio.swift Meter.swift Switcher.swift Bridge.swift Settings.swift Log.swift Power.swift Windows.swift Menus.swift SoundLog.swift Model.swift Pages.swift Icons.swift Hold.swift Extension.swift Sensitivity.swift Preview.swift SoundsPage.swift Notice.swift About.swift Release.swift LogView.swift Updater.swift Installer.swift Place.swift -o "$2"
+    app/*.swift -o "$2"
 }
 if [ -n "${output:-}" ]; then
   compile arm64 "$work/arm64" & first=$!

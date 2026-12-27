@@ -10,20 +10,20 @@ case "${1:-}" in "") ;; --publish) publish=1 ;; *) echo "모르는 옵션: $1" >
 stop() { echo "멈춤: $*" >&2; exit 1; }
 step() { printf '\n== %s\n' "$*"; }
 key="${NSS_KEY:-$HOME/.nonstopsound/release-signing.key}"
-repo="$(sed -n 's/.*var repository = "\([^"]*\)".*/\1/p' About.swift)"
-version="$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+repo="$(sed -n 's/.*var repository = "\([^"]*\)".*/\1/p' app/About.swift)"
+version="$(plutil -extract CFBundleShortVersionString raw app/Info.plist)"
 tag="v$version"; name="NonStopSound-$version.zip"; out="build/release"; app="$out/Non-Stop Sound.app"
 
 step "저장소와 버전 $version"
 [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || stop "버전은 1.11.0처럼 세 자리여야 합니다: $version"
 [ "$(git branch --show-current)" = main ] || stop "main에서만 올립니다"
 [ -z "$(git status --porcelain)" ] || stop "커밋하지 않은 변경이 있습니다"
-[ -z "$(git tag -l "$tag")" ] || stop "$tag 태그가 이미 있습니다. Info.plist의 버전을 올려 주세요"
+[ -z "$(git tag -l "$tag")" ] || stop "$tag 태그가 이미 있습니다. app/Info.plist의 버전을 올려 주세요"
 notes="$(awk -v v="## $version " 'index($0, v) == 1 {on=1; next} /^## /{on=0} on' CHANGELOG.md)"
 [ -n "${notes//[[:space:]]/}" ] || stop "CHANGELOG.md에 '## $version ' 부분이 없습니다"
 tools/check-secrets.sh
 public="$(swift tools/signing.swift public "$key")"
-grep -qF "static let publicKey = \"$public\"" Installer.swift || stop "서명 키가 Installer.swift의 공개 키와 짝이 아닙니다"
+grep -qF "static let publicKey = \"$public\"" app/Installer.swift || stop "서명 키가 Installer.swift의 공개 키와 짝이 아닙니다"
 
 step "시험"
 if [ "${NSS_SKIP_TESTS:-}" = "$(git rev-parse HEAD)" ]; then echo "이 커밋에서 이미 통과했다고 해서 건너뜀"; else node tests/run.mjs; fi

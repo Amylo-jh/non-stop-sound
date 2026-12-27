@@ -60,7 +60,7 @@ async function start() {
   mkdirSync(`${app}/Contents/MacOS`, { recursive: true });
   cpSync(`${temp}/NonStopSound`, `${app}/Contents/MacOS/NonStopSound`);
   cpSync(`${root}/icons`, `${app}/Contents/Resources/icons`, { recursive: true });
-  cpSync(`${root}/Info.plist`, `${app}/Contents/Info.plist`);
+  cpSync(`${root}/app/Info.plist`, `${app}/Contents/Info.plist`);
   execFileSync("plutil", ["-replace", "CFBundleIdentifier", "-string", id, `${app}/Contents/Info.plist`]);
   // 이 맥의 가짜 GitHub에 http로 물을 수 있게 한다. 배포하는 앱에는 없다.
   execFileSync("plutil", ["-insert", "NSAppTransportSecurity", "-json", '{"NSAllowsLocalNetworking":true}', `${app}/Contents/Info.plist`]);

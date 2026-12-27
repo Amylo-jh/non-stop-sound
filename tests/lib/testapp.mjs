@@ -49,7 +49,7 @@ const EDITS = {
 export function buildTestApp(root, folder) {
   const src = `${folder}/src`;
   mkdirSync(src, { recursive: true });
-  for (const file of readdirSync(root)) if (file.endsWith(".swift") || file === "Info.plist") cpSync(`${root}/${file}`, `${src}/${file}`);
+  for (const file of readdirSync(`${root}/app`)) if (file.endsWith(".swift") || file === "Info.plist") cpSync(`${root}/app/${file}`, `${src}/${file}`);
   for (const [file, edits] of Object.entries(EDITS)) {
     let text = readFileSync(`${src}/${file}`, "utf8");
     for (const [from, to] of edits) {

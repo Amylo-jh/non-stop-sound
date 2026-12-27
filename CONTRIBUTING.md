@@ -31,7 +31,7 @@ node tests/run.mjs
 ./build.sh
 ```
 
-`build.sh` 는 `swiftc` 에 파일 이름을 하나씩 넘깁니다. Swift 파일을 새로 만들면 그 목록에도 더해야 합니다.
+`build.sh` 는 `app/` 의 Swift 파일을 모두 컴파일합니다. 새 파일은 그 폴더에 만들기만 하면 됩니다.
 
 ### 자체 테스트
 
@@ -72,6 +72,8 @@ node tests/run.mjs owner queue
 ```
 
 확장 프로그램은 본 것만 알리고, 음악을 틀고 멈출지는 앱이 정합니다. 앱은 0.4초마다 `main.swift` 의 `tick()` 에서 상태를 보고 지시를 보냅니다.
+
+앱의 소스는 모두 `app/` 폴더에 있습니다. 이 문서에서 폴더 없이 적은 Swift 파일과 `Info.plist` 는 그 안의 것입니다.
 
 | 파일 | 하는 일 |
 |---|---|
