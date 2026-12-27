@@ -16,6 +16,15 @@ const EDITS = {
   "Extension.swift": [
     ['FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/NonStopSound-extension")', 'testBase.appendingPathComponent("ext")'],
   ],
+  "Place.swift": [["static var isReady: Bool {", 'static var isReady: Bool { !testHas("bad-place") }\n    private static var realReady: Bool {']],
+  // 가짜 GitHub에서 받고, 시험마다 만든 키로 확인한다. 다시 켜진 앱의 로그는 log2.txt에 남긴다.
+  "Installer.swift": [
+    ['private static let site = "https://github.com"', 'private static var site: String { testValue("about", "api") }'],
+    [/static let publicKey = "[^"]*"/, 'static var publicKey: String { testValue("about", "key") }'],
+    ["static let startLimit: TimeInterval = 30", "static let startLimit: TimeInterval = 10"],
+    ['run("/usr/bin/open", [app])', 'run("/usr/bin/open", [app, "--args", "--log-to", (app as NSString).deletingLastPathComponent + "/log2.txt"])'],
+  ],
+  "Updater.swift": [["static let first: TimeInterval = 60 ", "static let first: TimeInterval = 1 "]],
   // 권한 창이 뜨지 않게 실제 측정은 하지 않는다. "granted" 파일로 허용된 것처럼 보일 수 있다.
   "Meter.swift": [
     ["        let description = CATapDescription", '        if true { throw MeterFailure(step: "시험", status: -1) }\n        let description = CATapDescription'],
@@ -44,7 +53,7 @@ export function buildTestApp(root, folder) {
   for (const [file, edits] of Object.entries(EDITS)) {
     let text = readFileSync(`${src}/${file}`, "utf8");
     for (const [from, to] of edits) {
-      const count = text.split(from).length - 1;
+      const count = from instanceof RegExp ? (text.match(new RegExp(from, "g")) ?? []).length : text.split(from).length - 1;
       if (count !== 1) {
         throw new Error(`${file}에서 고칠 곳을 ${count}군데 찾았습니다(한 군데여야 함). 소스가 바뀌었으면 tests/lib/testapp.mjs의 EDITS도 맞춰 주세요.\n찾은 글: ${from}`);
       }

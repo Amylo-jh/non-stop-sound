@@ -32,8 +32,10 @@ export default async (t) => {
   t.about(full);
   t.signal("open-about");
   await shot("about-full-light", "about");
-  await press("GitHub");
-  t.ok(t.log().includes("링크 열기 https://github.com/example\n"), "GitHub 링크를 연다");
+  await press("GitHub 저장소");
+  t.ok(t.log().includes("링크 열기 https://github.com/example/app\n"), "저장소를 연다");
+  await press("개발자의 GitHub 프로필");
+  t.ok(t.log().includes("링크 열기 https://github.com/example\n"), "아이콘을 누르면 개발자의 GitHub을 연다");
   await t.sleep(1500);
   t.ok(t.requests().length === 0, "누르기 전에는 최신 버전을 묻지 않는다");
 
@@ -47,8 +49,8 @@ export default async (t) => {
   await ask({ status: 302, location: "http://localhost:9/elsewhere" }, "읽지 못했습니다", "다른 서버로 보내면 따라가지 않는다");
   await ask({ body: '{"tag_name":"v999.10","html_url":"https://example.com/bad"}' }, "새 버전이 있습니다 (999.10)", "새 버전을 알린다");
   await shot("about-newer-light", "about");
-  await press("새 버전 보기");
-  t.ok(t.log().includes("링크 열기 https://github.com/example/app/releases/latest\n") && !t.log().includes("example.com"), "답에 든 주소가 아니라 우리 저장소를 연다");
+  await press("변경 내용 보기");
+  t.ok(t.log().includes("링크 열기 https://github.com/example/app/releases/tag/v999.10\n") && !t.log().includes("example.com"), "답에 든 주소가 아니라 우리 저장소를 연다");
 
   t.github({ body: "{}", delay: 14000 });
   const asked = t.requests().length, before = count(), started = Date.now();

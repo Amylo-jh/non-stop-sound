@@ -9,6 +9,17 @@ extension AppDelegate {
             return true
         }
         if take("restart") { restart() }
+        for mode in UpdateMode.allCases where take("update-" + mode.rawValue) { updater.mode = mode }
+        if take("update-due") { updater.next = .distantPast }
+        if take("update-go") { updater.install() }
+        if take("update-skip") { updater.skip() }
+        if take("update-check") { updater.check() }
+        if take("lost-permission") { settings.grantedBuild = "예전 빌드" }
+        if testHas("watch-update") {
+            let menu = statusItems().first { $0.title.hasPrefix("새 버전") }
+            try? "버전 \(Self.version), 찾음 \(updater.found ?? "없음"), 단계 \(updater.stage.text.isEmpty ? "없음" : updater.stage.text), 메뉴 \(menu?.submenu?.items.map(\.title).joined(separator: "/") ?? "없음"), 막대 \(flash?.title ?? "없음"), 방식 \(updater.mode.rawValue)."
+                .write(to: testBase.appendingPathComponent("update.txt"), atomically: true, encoding: .utf8)
+        }
         if take("replay") { replay() }
         if take("toggle") { settings.setEnabled(!settings.enabled) }
         for end in QueueEnd.allCases where take("end-" + end.rawValue) { settings.queueEnd = end }
@@ -67,7 +78,7 @@ extension AppDelegate {
             view.cacheDisplay(in: view.bounds, to: image)
             testSave(image.tiffRepresentation, "empty.png")
         }
-        if take("open-about") { showAbout() }
+        if take("open-about") { updater.objectWillChange.send(); showAbout() }
         if take("close-about") { aboutWindow.close() }
         if take("frames") { testSave(testFrames().tiffRepresentation, "frames.png") }
     }

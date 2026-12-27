@@ -53,13 +53,19 @@ const music = `<!doctype html><title>music</title>
 const other = `<!doctype html><title>other</title><audio loop src="/long.wav"></audio>`;
 
 export async function servePages() {
-  const github = { status: 200, body: "", delay: 0, requests: [] };
+  const github = { status: 200, body: "", delay: 0, requests: [], files: {} };
   const sounds = { long: wav(60), short: wav(3) };
   const server = http.createServer((request, response) => {
     if (request.url.startsWith("/repos/")) {
       github.requests.push({ url: request.url, headers: request.headers });
       const { status, body, delay, location } = github;
       return setTimeout(() => { response.writeHead(status, { "content-type": "application/json", ...(location && { location }) }); response.end(body); }, delay);
+    }
+    if (request.url.includes("/releases/download/")) {
+      const file = github.files[request.url.split("/").slice(-2).join("/")];
+      if (!file) { response.writeHead(404); return response.end(); }
+      response.writeHead(200, { "content-type": "application/octet-stream", "content-length": file.pretend ?? file.length });
+      return file.pretend ? response.write(Buffer.alloc(4096)) : response.end(file);
     }
     const sound = sounds[/^\/(long|short)\.wav/.exec(request.url)?.[1]];
     if (!sound) {

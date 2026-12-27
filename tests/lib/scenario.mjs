@@ -1,5 +1,6 @@
 // 시나리오 하나를 돌린다. run.mjs가 시나리오마다 따로 띄운다: node scenario.mjs 이름 저장소 임시폴더
 import { execFileSync, spawn } from "node:child_process";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { launchChrome, sleep } from "./chrome.mjs";
@@ -32,6 +33,23 @@ function copyExtension(folder, { version, from = `${root}/extension` } = {}) {
   writeFileSync(`${folder}/manifest.json`, JSON.stringify(manifest));
 }
 
+const key = generateKeyPairSync("ed25519");
+const publicKey = key.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("base64");
+const signed = (archive, by = key) => Buffer.from(sign(null, archive, by.privateKey).toString("base64") + "\n");
+
+/** 지금 도는 시험용 앱으로 새 버전의 압축 파일을 만든다. change(앱 폴더)로 서명하기 전에 고칠 수 있다. */
+function makeUpdate(version, change = () => {}) {
+  const folder = `${base}/make`, made = `${folder}/Non-Stop Sound.app`;
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  execFileSync("ditto", [app, made]);
+  execFileSync("plutil", ["-replace", "CFBundleShortVersionString", "-string", version, `${made}/Contents/Info.plist`]);
+  change(made);
+  execFileSync("codesign", ["--force", "--sign", "-", made], { stdio: "ignore" });
+  execFileSync("ditto", ["-c", "-k", "--norsrc", "--noextattr", "--noacl", "--keepParent", made, `${folder}/a.zip`]);
+  return readFileSync(`${folder}/a.zip`);
+}
+
 const defaults = (...args) => execFileSync("defaults", args, { stdio: "ignore" });
 
 async function start() {
@@ -51,6 +69,7 @@ async function start() {
   for (const key of ["setupDone", "allDevices"]) defaults("write", id, key, "-bool", "true");
   defaults("write", id, "apps", "-dict", "com.google.Chrome", "Google Chrome", "com.apple.finder", "Finder", "com.example.closed", "꺼진 앱", "other", "다른 앱");
   defaults("write", id, "sensitivities", "-dict", "com.example.closed", "-float", "-35");
+  defaults("write", id, "updateMode", "never");                   // 업데이트를 시험하는 시나리오만 켠다
   defaults("write", id, "AppleKeyboardUIMode", "-int", "2");      // Tab으로 버튼까지 옮겨 간다
   child = spawn(`${app}/Contents/MacOS/NonStopSound`, ["--log-to", `${base}/log.txt`], { stdio: "ignore" });
   await sleep(800);
@@ -124,7 +143,15 @@ const t = {
     return tab;
   },
   /** 정보 창에 보일 값. 최신 버전은 가짜 GitHub에 묻는다. */
-  about: (values = {}) => t.signal("about", JSON.stringify({ api: `http://127.0.0.1:${pages.port}`, ...values })),
+  about: (values = {}) => t.signal("about", JSON.stringify({ api: `http://127.0.0.1:${pages.port}`, key: publicKey, ...values })),
+  app, makeUpdate, signed, otherKey: () => generateKeyPairSync("ed25519"),
+  /** 가짜 GitHub 릴리스에 파일을 올린다. signature를 null로 주면 서명 파일이 없다. */
+  release: (version, archive, signature = signed(archive)) => {
+    const name = `v${version}/NonStopSound-${version}.zip`;
+    pages.github.files = { [name]: archive, ...(signature && { [`${name}.sig`]: signature }) };
+    t.github({ body: JSON.stringify({ tag_name: `v${version}` }) });
+  },
+  plist: (name) => execFileSync("plutil", ["-extract", name, "raw", `${app}/Contents/Info.plist`]).toString().trim(),
   /** 가짜 GitHub의 다음 답 { status, body, delay, location }과 지금까지 받은 요청들. */
   github: (answer) => Object.assign(pages.github, { status: 200, body: "", delay: 0, location: undefined }, answer),
   requests: () => pages.github.requests,
