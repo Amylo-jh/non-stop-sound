@@ -187,6 +187,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             else if !window.isVisible { window.center() }
             window.makeKeyAndOrderFront(nil)
         }
+        // 막 켜졌을 때는 활성화가 무시되기도 한다. 그러면 위쪽 메뉴가 바뀌지 않으므로 한 번만 더 한다.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in
+            guard window.isVisible, NSWorkspace.shared.menuBarOwningApplication != .current else { return }
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
