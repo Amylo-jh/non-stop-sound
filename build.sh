@@ -6,10 +6,25 @@ work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 app="$work/Non-Stop Sound.app"
 mkdir -p "$app/Contents/MacOS" "$HOME/Applications"
 cp Info.plist "$app/Contents/Info.plist"
-if [ -f AppIcon.icns ]; then mkdir -p "$app/Contents/Resources"; cp AppIcon.icns "$app/Contents/Resources/"; fi
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.4" \
-  main.swift Audio.swift Meter.swift Switcher.swift Bridge.swift Settings.swift Log.swift Power.swift Windows.swift Menus.swift SoundLog.swift Model.swift Pages.swift -o "$app/Contents/MacOS/NonStopSound"
+  main.swift Audio.swift Meter.swift Switcher.swift Bridge.swift Settings.swift Log.swift Power.swift Windows.swift Menus.swift SoundLog.swift Model.swift Pages.swift Icons.swift -o "$app/Contents/MacOS/NonStopSound"
 "$app/Contents/MacOS/NonStopSound" --self-test
+# icons 폴더의 그림을 넣고, 목록에서 처음 나오는 그림을 Finder에 보일 기본 아이콘으로 만든다.
+resources="$app/Contents/Resources"
+mkdir -p "$resources/icons"
+"$app/Contents/MacOS/NonStopSound" --icons > "$work/icons.txt"
+while read -r file; do
+  [ -f "icons/$file" ] || { echo "아이콘 없음, 건너뜀: $file"; continue; }
+  cp "icons/$file" "$resources/icons/"
+  [ -f "$resources/AppIcon.icns" ] && continue
+  set="$work/AppIcon.iconset"; mkdir "$set"
+  for size in 16 32 128 256 512; do
+    sips -z $size $size "icons/$file" --out "$set/icon_${size}x$size.png" > /dev/null
+    sips -z $((size * 2)) $((size * 2)) "icons/$file" --out "$set/icon_${size}x$size@2x.png" > /dev/null
+  done
+  iconutil -c icns "$set" -o "$resources/AppIcon.icns"
+done < "$work/icons.txt"
+
 # 키체인에 이 이름의 코드 서명 인증서가 있으면 그것으로 서명한다. 새로 빌드해도 권한이 유지된다.
 identity="$(security find-identity -p codesigning | awk '/"Non-Stop Sound Signing"/ && !n++ {print $2}')"
 codesign --force --sign "${identity:--}" "$app"

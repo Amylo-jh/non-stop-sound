@@ -32,6 +32,8 @@ final class Settings: ObservableObject {
 
     @Published var page: Page { didSet { defaults.set(page.rawValue, forKey: "page") } }              // 마지막으로 본 화면
 
+    @Published private(set) var icon: String? { didSet { defaults.set(icon, forKey: "icon") } }        // 고른 아이콘 파일
+
     @Published private(set) var rows: [DeviceRow] = []
     @Published private(set) var chromeConnected = false
     @Published private(set) var meterGranted = false
@@ -48,6 +50,7 @@ final class Settings: ObservableObject {
         logToFile = defaults.bool(forKey: "logToFile")
         logFolder = defaults.string(forKey: "logFolder") ?? Log.defaultFolder.path
         logLimit = defaults.object(forKey: "logLimit") as? Int ?? 5
+        icon = defaults.string(forKey: "icon")
         page = defaults.string(forKey: "page").flatMap(Page.init) ?? .playback
         // 1.0에서 무시하도록 고른 앱을 옮긴다.
         if let old = defaults.dictionary(forKey: "ignored") as? [String: String] {
@@ -91,6 +94,11 @@ final class Settings: ObservableObject {
             Log.shared.add("잠시 끄기를 직접 끝냄")
         }
         enabled = on
+    }
+
+    func chooseIcon(_ file: String) {
+        icon = file
+        AppIcon.apply(file)
     }
 
     var hasDevice: Bool { allDevices || !devices.isEmpty }

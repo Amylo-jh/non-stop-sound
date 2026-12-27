@@ -50,7 +50,7 @@ struct MainView: View {
         case .sounds: SoundsPage(settings: settings, model: model)
         case .status: StatusPage(settings: settings, model: model, app: app)
         case .log: LogPage(settings: settings, app: app)
-        case .general: GeneralPage(model: model, app: app)
+        case .general: GeneralPage(settings: settings, model: model, app: app)
         }
     }
 }
@@ -298,12 +298,24 @@ private struct LogPage: View {
 }
 
 private struct GeneralPage: View {
+    @ObservedObject var settings: Settings
     @ObservedObject var model: ViewModel
     unowned let app: AppDelegate
 
     var body: some View {
         Section {
             Toggle("로그인할 때 자동 실행", isOn: Binding(get: { model.login }, set: { _ in app.toggleLogin() }))
+        }
+        if !AppIcon.available.isEmpty {
+            Section {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 12) {
+                    ForEach(AppIcon.available, id: \.icon.id) { icon($0.icon, $0.image) }
+                }
+            } header: {
+                Text("앱 아이콘")
+            } footer: {
+                Text("앱이 켜져 있는 동안 바뀝니다. Finder에는 늘 기본 아이콘이 보입니다.")
+            }
         }
         Section {
             LabeledContent("버전", value: AppDelegate.version)
@@ -314,6 +326,28 @@ private struct GeneralPage: View {
         } footer: {
             Text("창을 닫아도 앱은 메뉴 막대에서 계속 동작합니다.")
         }
+    }
+
+    private func icon(_ icon: AppIcon, _ image: NSImage) -> some View {
+        let chosen = AppIcon.chosen(settings.icon, from: AppIcon.available.map(\.icon.file)) == icon.file
+        return Button { settings.chooseIcon(icon.file) } label: {
+            VStack(spacing: 4) {
+                Image(nsImage: image).resizable().interpolation(.high).frame(width: 64, height: 64)
+                HStack(spacing: 3) {
+                    if chosen { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+                    Text(icon.name).lineLimit(2).multilineTextAlignment(.center)
+                }
+                .font(.caption)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(chosen ? 0.12 : 0)))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.accentColor, lineWidth: chosen ? 2 : 0))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(icon.name)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 

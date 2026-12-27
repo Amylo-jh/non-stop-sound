@@ -5,9 +5,11 @@ import SwiftUI
 if Bridge.isRelay { Bridge.relay() }
 if CommandLine.arguments.contains("--self-test") {
     let passed = [Switcher.selfTest(), Log.selfTest(), Power.selfTest(), StatusFacts.selfTest(),
-                  Reading.selfTest(), SoundLog.selfTest(), Activity.selfTest(), SoundOrder.selfTest()]
+                  Reading.selfTest(), SoundLog.selfTest(), Activity.selfTest(), SoundOrder.selfTest(),
+                  AppIcon.selfTest()]
     exit(passed.contains(false) ? 1 : 0)
 }
+if CommandLine.arguments.contains("--icons") { AppIcon.all.forEach { print($0.file) }; exit(0) }      // build.sh가 쓴다
 if CommandLine.arguments.contains("--permission") { exit(MeterPermission.ask().rawValue) }
 if CommandLine.arguments.contains("--list") {
     for d in Audio.outputDevices() { print("출력 기기:", d.name, d.kind.rawValue, d == Audio.currentOutput() ? "(현재)" : "") }
@@ -59,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.setFrameAutosaveName("main")
         window.isReleasedWhenClosed = false
         window.delegate = self
+        AppIcon.apply(settings.icon)
         NSWindow.allowsAutomaticWindowTabbing = false
         NSApp.mainMenu = makeMainMenu()
 
@@ -242,6 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         // 정책이 바뀐 다음 차례에 활성화해야 위쪽 메뉴가 비어 보이지 않는다.
         DispatchQueue.main.async { [self] in
+            AppIcon.apply(settings.icon)       // Dock에 새로 나타날 때 기본 아이콘으로 돌아가지 않게 한다
             NSApp.activate(ignoringOtherApps: true)
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
