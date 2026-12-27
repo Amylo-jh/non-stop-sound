@@ -37,6 +37,8 @@ node tests/run.mjs
 
 규칙이 든 형식마다 `static func selfTest() -> Bool` 이 있고, `main.swift` 맨 위에서 `--self-test` 로 모두 부릅니다. 소리를 내거나 크롬을 쓰지 않습니다. 새 형식을 만들면 그 목록에 더하세요.
 
+SwiftUI의 `@State` 는 쓰지 않습니다. Xcode 없이 명령줄 도구만 설치한 맥에서는 이 매크로를 풀지 못해 빌드가 실패합니다. 화면이 기억할 값은 `Model.swift` 의 `ViewModel` 에 둡니다.
+
 앱 실행 파일은 `--list`(출력 기기와 출력을 열어 둔 앱 보기), `--log-to 파일`(설정을 바꾸지 않고 로그를 파일에도 적기)도 받습니다.
 
 ### 크롬 시험
@@ -54,7 +56,7 @@ node tests/run.mjs owner queue
 
 시험은 임시 폴더에 만든 시험용 앱, 버릴 크롬 프로필, 흉내 낸 음악 페이지(`localhost`)로 돌아갑니다. 설치된 앱과 그 설정, 개발자의 크롬 프로필과 연결 파일은 쓰지 않습니다. 끝나거나 실패하거나 Ctrl-C를 누르면 띄운 것과 임시 파일을 정리합니다.
 
-- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages` 는 앱 창도 띄웁니다.
+- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages` 와 `clicks` 는 앱 창도 띄웁니다. `clicks` 가 도는 동안에는 그 창을 누르지 마세요.
 - `preview` 는 지금 출력 기기로 -60 dB의 아주 작은 소리를 냅니다. 크롬도 거의 들리지 않는 소리를 냅니다.
 - `pages` 는 화면을 `build/screens` 에 그림으로 남깁니다. 눈으로 확인하기 위한 것입니다.
 - 다른 앱의 소리, 출력 기기 변경, 측정 권한은 흉내 냅니다. 실제 YouTube Music도 시험하지 않습니다. 이런 부분을 바꿨다면 설치해서 직접 확인하세요.
@@ -93,7 +95,8 @@ node tests/run.mjs owner queue
 | `Info.plist` | 앱 정보와 권한 안내 문구 |
 | `build.sh` | 빌드, 자체 테스트, 설치 |
 | `extension/` | 크롬 확장 프로그램 |
-| `icons/`, `tools/extension-icons.swift` | 앱 아이콘 그림, 확장 프로그램 아이콘 만들기 |
+| `icons/`, `icons/source/` | 앱 아이콘 그림과 그 원본 SVG |
+| `tools/extension-icons.swift` | 확장 프로그램 아이콘 만들기 |
 | `tests/run.mjs`, `tests/lib/` | 크롬 시험 실행, 시험용 앱과 크롬과 가짜 페이지 |
 | `tests/scenarios/` | 시나리오. 파일 하나가 하나입니다 |
 | `tests/app/` | 시험용 앱에만 넣는 코드 |
@@ -149,7 +152,7 @@ node tests/run.mjs owner queue
 
 ## 자주 하는 일
 
-**앱 아이콘 더하기**: 1024x1024 PNG를 `icons/` 에 넣고 `Icons.swift` 의 `AppIcon.all` 에 한 줄을 더합니다. 맨 앞이 기본값입니다. 기본 아이콘을 바꿨다면 확장 프로그램 아이콘도 다시 만듭니다.
+**앱 아이콘 더하기**: 1024x1024 PNG를 `icons/` 에 넣고 `Icons.swift` 의 `AppIcon.all` 에 한 줄을 더합니다. 맨 앞이 기본값이고 목록의 순서대로 보입니다. 파일 이름으로 고른 것을 기억하므로 이미 있는 파일의 이름은 바꾸지 마세요. 그림을 그린 SVG는 `icons/source/` 에 두며 앱에는 들어가지 않습니다. 기본 아이콘을 바꿨다면 확장 프로그램 아이콘도 다시 만듭니다.
 
 ```bash
 swift tools/extension-icons.swift icons/1-cat.png extension/icons
