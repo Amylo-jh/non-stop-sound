@@ -19,7 +19,7 @@
 ./build.sh --check
 ```
 
-크롬까지 함께 시험합니다. 전부 돌리면 2~3분쯤 걸립니다.
+크롬까지 함께 시험합니다. 전부 돌리면 3~4분쯤 걸립니다.
 
 ```bash
 node tests/run.mjs
@@ -56,9 +56,9 @@ node tests/run.mjs owner queue
 
 시험은 임시 폴더에 만든 시험용 앱, 버릴 크롬 프로필, 흉내 낸 음악 페이지(`localhost`)로 돌아갑니다. 설치된 앱과 그 설정, 개발자의 크롬 프로필과 연결 파일은 쓰지 않습니다. 끝나거나 실패하거나 Ctrl-C를 누르면 띄운 것과 임시 파일을 정리합니다.
 
-- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages`, `clicks`, `about`, `logs`, `permission` 은 앱 창도 띄웁니다. 쓰고 있는 앱과 똑같이 생겼으니 헷갈리지 마세요. `clicks` 가 도는 동안에는 그 창을 누르지 마세요.
+- 돌리는 동안 시험용 앱의 아이콘이 메뉴 막대에 보입니다. `pages`, `clicks`, `about`, `logs`, `permission`, `upgrade` 는 앱 창도 띄웁니다. 쓰고 있는 앱과 똑같이 생겼으니 헷갈리지 마세요. `clicks` 가 도는 동안에는 그 창을 누르지 마세요.
 - `preview` 는 지금 출력 기기로 -60 dB의 아주 작은 소리를 냅니다. 크롬도 거의 들리지 않는 소리를 냅니다.
-- `about` 은 이 맥에 띄운 가짜 GitHub에 묻습니다. 진짜 GitHub에는 접속하지 않습니다.
+- `about` 과 `upgrade` 는 이 맥에 띄운 가짜 GitHub에 묻습니다. `upgrade` 는 시험용 앱을 실제로 두 번 업데이트하고 한 번 되돌립니다. 진짜 GitHub에는 접속하지 않습니다.
 - `pages`, `about`, `logs`, `permission` 은 화면을 `build/screens` 에 그림으로 남깁니다. 눈으로 확인하기 위한 것입니다.
 - 다른 앱의 소리, 출력 기기 변경, 측정 권한은 흉내 냅니다. 실제 YouTube Music도 시험하지 않습니다. 이런 부분을 바꿨다면 설치해서 직접 확인하세요.
 
@@ -93,7 +93,10 @@ node tests/run.mjs owner queue
 | `LogView.swift` | 로그 창과 로그 화면이 함께 쓰는 글, 실시간 최근 기록 |
 | `Windows.swift` | 로그와 사용법 창, 연결 및 권한 상태의 내용 |
 | `About.swift` | 정보 창, 개발자 소개와 저장소 주소 |
-| `Release.swift` | 최신 버전 확인 |
+| `Release.swift` | GitHub에 최신 버전 묻기, 버전 비교 |
+| `Updater.swift` | 업데이트를 확인할 때, 알림, 일반 화면의 업데이트 부분 |
+| `Installer.swift` | 업데이트를 받아 확인하고 바꾸기, 되돌리기 |
+| `Place.swift` | 앱이 놓인 자리와 크롬이 있는지 |
 | `Icons.swift` | 고를 수 있는 앱 아이콘 목록과 적용 |
 | `Log.swift`, `SoundLog.swift` | 로그 보관과 저장, 앱별 소리 기록 |
 | `Info.plist` | 앱 정보와 권한 안내 문구 |
@@ -101,6 +104,7 @@ node tests/run.mjs owner queue
 | `extension/` | 크롬 확장 프로그램 |
 | `icons/`, `icons/source/` | 앱 아이콘 그림과 그 원본 SVG |
 | `tools/extension-icons.swift` | 확장 프로그램 아이콘 만들기 |
+| `tools/release.sh`, `tools/signing.swift`, `tools/check-secrets.sh` | 릴리스, 업데이트 서명, 비밀 키가 들어갔는지 확인 |
 | `tests/run.mjs`, `tests/lib/` | 크롬 시험 실행, 시험용 앱과 크롬과 가짜 페이지 |
 | `tests/scenarios/` | 시나리오. 파일 하나가 하나입니다 |
 | `tests/app/` | 시험용 앱에만 넣는 코드 |
@@ -168,7 +172,7 @@ swift tools/extension-icons.swift icons/1-cat.png extension/icons
 2. `Pages.swift` 나 `SoundsPage.swift` 의 알맞은 화면에 넣습니다. 메뉴에도 필요하면 `Menus.swift` 에 넣습니다.
 3. 규칙이 바뀌면 화면과 떨어진 형식에 두고 자체 테스트를 더합니다.
 
-**정보 창 채우기**: 개발자 소개, GitHub 주소, 저장소 이름은 `About.swift` 의 `AboutInfo` 맨 위 세 줄에만 있습니다. 비워 두면 그 줄이 창에 보이지 않습니다. 주소는 `https://github.com/` 으로 시작해야 하고, 저장소는 `이름/저장소` 꼴이어야 합니다. 꼴이 틀리면 자체 테스트가 실패합니다. 저장소가 비어 있으면 최신 버전 확인 버튼도 없습니다.
+**정보 창 채우기**: 개발자 소개, GitHub 주소, 저장소 이름은 `About.swift` 의 `AboutInfo` 맨 위 세 줄에만 있습니다. 소개를 비워 두면 창에 보이지 않습니다. 주소는 `https://github.com/` 으로 시작해야 하고, 저장소는 `이름/저장소` 꼴이어야 합니다. 꼴이 틀리면 자체 테스트가 실패합니다. 저장소가 비어 있으면 업데이트도 확인하지 않습니다.
 
 **시나리오 더하기**: `tests/scenarios/이름.mjs` 를 만들면 자동으로 목록에 들어갑니다. 이름은 영문 소문자로 짧게 합니다. 임시 폴더의 소켓 경로가 103바이트를 넘으면 안 되기 때문입니다.
 
@@ -186,16 +190,49 @@ export default async (t) => {
 
 ## 버전 올리기
 
-- **앱**: `Info.plist` 의 `CFBundleShortVersionString` 과 `CFBundleVersion`(빌드 번호)을 함께 올립니다.
-- **확장 프로그램**: `extension/` 의 내용을 바꿨을 때만 `extension/manifest.json` 의 `version` 을 올립니다. 앱은 이 값을 비교해 다시 읽으라고 하므로, 올리지 않으면 사용자의 크롬에서 예전 코드가 계속 돕니다. 앱 버전과 같을 필요는 없습니다.
-- `CHANGELOG.md` 에 적습니다.
-- GitHub에 릴리스를 만들 때 태그는 `v1.10` 이나 `1.10` 처럼 숫자로만 짓습니다. 앱의 최신 버전 확인이 이 태그를 읽고 숫자로 비교합니다. 초안과 시험판(pre-release)은 GitHub이 최신으로 치지 않습니다.
+- **앱**: `Info.plist` 의 `CFBundleShortVersionString` 을 올립니다. [SemVer](https://semver.org/lang/ko/)대로 `1.11.0` 처럼 세 자리로 씁니다.
+- **빌드 번호**: 만든 때(UTC+9)를 `build.sh` 가 넣습니다. 화면에는 `NSSBuild` 의 `20261228_0204` 가 보입니다. `CFBundleVersion` 에는 숫자와 점만 쓸 수 있어 `20261228.0204` 로 넣습니다. 새 버전인지는 빌드 번호가 아니라 버전으로만 봅니다.
+- **확장 프로그램**: `extension/` 의 내용을 바꿨을 때만 `extension/manifest.json` 의 `version` 을 올립니다. 앱은 이 값을 비교해 폴더를 바꾸고 다시 읽으라고 하므로, 올리지 않으면 사용자의 크롬에서 예전 코드가 계속 돕니다. 앱 버전과 같을 필요는 없습니다.
+- `CHANGELOG.md` 에 `## 1.11.0 - 날짜` 로 적습니다. 이 부분이 릴리스 설명이 됩니다.
 
 `manifest.json` 의 `key` 는 확장 프로그램 ID를 고정하는 공개 키이며 비밀 값이 아닙니다. 바꾸면 ID가 달라지므로 `Bridge.swift` 의 `extensionID` 도 바꿔야 합니다.
 
+## 릴리스
+
+GitHub 명령줄 도구(`gh`)에 저장소 주인으로 로그인되어 있고 서명 키가 있어야 합니다. 버전과 `CHANGELOG.md` 를 고쳐 `main` 에 커밋한 뒤 부릅니다.
+
+```bash
+tools/release.sh
+```
+
+시험을 모두 돌리고, 애플 실리콘과 인텔에서 모두 도는 앱을 만들어 압축하고 서명한 뒤, 만든 파일을 다시 풀어 확인합니다. 올리지는 않고 올릴 내용을 보여 줍니다. 결과는 `build/release` 에 남습니다. 괜찮으면 올립니다.
+
+```bash
+tools/release.sh --publish
+```
+
+`main` 과 `v1.11.0` 꼴의 태그를 올리고 릴리스를 만듭니다. 앱은 이 태그와 `NonStopSound-버전.zip`, `.zip.sig` 라는 파일 이름을 찾으므로 손으로 바꾸지 마세요. 방금 시험을 통과한 커밋이면 `NSS_SKIP_TESTS="$(git rev-parse HEAD)"` 로 시험을 건너뛸 수 있습니다.
+
+### 업데이트 서명 키
+
+앱은 내려받은 파일의 Ed25519 서명을 `Installer.swift` 의 `publicKey` 로 확인합니다. 짝이 되는 비밀 키는 `~/.nonstopsound/release-signing.key` 에 있고 저장소에는 절대 넣지 않습니다. `tools/check-secrets.sh` 가 폴더, 커밋할 것, 커밋 기록, 압축 파일을 살펴 키가 들어 있으면 멈춥니다. 커밋할 때마다 돌게 하려면:
+
+```bash
+printf '#!/bin/sh\nexec tools/check-secrets.sh\n' > .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+```
+
+**키를 따로 백업해 두세요.** 잃어버리면 이미 설치된 앱은 스스로 업데이트하지 못하고, 사용자가 새 버전을 직접 내려받아야 합니다. 다른 사람이 갖게 되면 가짜 업데이트를 만들 수 있습니다. 저장소를 갈라 따로 배포하려면 `swift tools/signing.swift new 키파일` 로 새 키를 만들고 `publicKey` 와 `About.swift` 의 저장소를 바꾸세요.
+
+### 업데이트가 설치되는 순서
+
+1. `Updater.swift` 가 때를 정해 최신 버전을 묻습니다. 연결하지 못하면 한 시간 넘게 쉽니다.
+2. `Installer.swift` 가 파일과 서명을 받아 서명을 확인한 뒤에만 풉니다. 풀기 전에 경로와 링크를, 푼 뒤에 앱 ID, 버전, 필요한 macOS, 코드 서명을 확인합니다.
+3. 쓰던 실행 파일을 `--finish-update` 로 한 번 더 띄우고 앱이 끝납니다. 띄운 쪽이 두 앱의 자리를 한 번에 맞바꾸고 새 앱을 켭니다.
+4. 새 앱은 켜지고 2초 뒤에 `update-started` 파일로 알립니다. 30초 안에 알리지 않으면 되돌리고 쓰던 앱을 켭니다.
+
 ## 서명과 권한
 
-macOS는 **시스템 오디오 녹음** 권한을 앱의 서명과 묶어 기억합니다. 인증서가 없으면 `build.sh` 는 임시로 서명하는데, 임시 서명은 빌드할 때마다 달라져 새로 설치하면 권한을 다시 허용해야 할 수 있습니다.
+macOS는 **시스템 오디오 녹음** 권한을 앱의 서명과 묶어 기억합니다. 인증서가 없으면 `build.sh` 는 임시로 서명하는데, 임시 서명은 빌드할 때마다 달라져 새로 설치하면 권한을 다시 허용해야 합니다. 배포하는 릴리스도 임시 서명이라 사용자도 업데이트할 때마다 겪습니다.
 
 키체인에 `Non-Stop Sound Signing` 이라는 이름의 코드 서명 인증서가 있으면 그것으로 서명해 권한이 유지됩니다. 키체인 접근의 **인증서 지원 > 인증서 생성** 에서 자체 서명, 코드 서명 종류로 만들 수 있습니다. 이 인증서는 자기 맥에서 쓰기 위한 것이고, 다른 사람에게 앱 파일을 나눠 주려면 Apple 개발자 인증서와 공증이 따로 필요합니다.
 
