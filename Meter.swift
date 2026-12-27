@@ -26,14 +26,10 @@ final class Meter {
     }
 
     static let uidPrefix = "nonstopsound-meter-"
-    /// 약 -60 dB. 작은 말소리(대개 -50 dB보다 큼)보다 충분히 작고, 귀에 들리지 않는 잡음보다는 크다.
-    static let threshold: Float = 0.001
     private let level = Level()
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var aggregate = AudioObjectID(kAudioObjectUnknown)
     private var proc: AudioDeviceIOProcID?
-
-    static func isLoud(_ peak: Float) -> Bool { peak >= threshold }
 
     /// 지난번에 물어본 뒤로 가장 컸던 크기.
     func takePeak() -> Float { level.take() }
@@ -144,11 +140,13 @@ struct Reading: Equatable {
     let id: String
     let name: String
     let measure: Measure
+    var level = Sensitivity.base        // 이 앱에 적용되는 기준 (dB)
+    var held = false                    // 기준을 넘은 소리가 이어지는 중인지
 
     /// 재지 못한 앱은 소리가 나는 것으로 치지 않는다. 확인할 수 없는 것 때문에 음악이 막히면 안 된다.
     var isLoud: Bool {
         switch measure {
-        case .peak(let peak): return Meter.isLoud(peak)
+        case .peak(let peak): return peak >= Sensitivity.peak(held ? Sensitivity.release(level) : level)
         case .tab: return true
         case .failed, .waiting: return false
         }
@@ -161,6 +159,13 @@ struct Reading: Equatable {
         case .failed(let reason): return "측정 못 함: \(reason)"
         case .waiting: return "측정 준비 중"
         }
+    }
+
+    /// 크기를 잰 앱의 지금 상태.
+    var state: String {
+        guard case .peak(let peak) = measure else { return text }
+        if isLoud { return "소리 남 (\(text))" }
+        return peak >= Sensitivity.peak(Sensitivity.range.lowerBound) ? "기준보다 작은 소리 (\(text))" : "조용함"
     }
 
     /// 한 앱의 프로세스가 여럿이면 가장 큰 소리를 그 앱의 소리로 본다. 하나라도 쟀으면 잰 값을 쓴다.

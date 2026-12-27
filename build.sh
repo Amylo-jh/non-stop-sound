@@ -11,7 +11,7 @@ app="$work/Non-Stop Sound.app"
 mkdir -p "$app/Contents/MacOS" "$HOME/Applications"
 cp Info.plist "$app/Contents/Info.plist"
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.4" \
-  main.swift Audio.swift Meter.swift Switcher.swift Bridge.swift Settings.swift Log.swift Power.swift Windows.swift Menus.swift SoundLog.swift Model.swift Pages.swift Icons.swift Hold.swift Extension.swift -o "$app/Contents/MacOS/NonStopSound"
+  main.swift Audio.swift Meter.swift Switcher.swift Bridge.swift Settings.swift Log.swift Power.swift Windows.swift Menus.swift SoundLog.swift Model.swift Pages.swift Icons.swift Hold.swift Extension.swift Sensitivity.swift Preview.swift SoundsPage.swift Notice.swift -o "$app/Contents/MacOS/NonStopSound"
 "$app/Contents/MacOS/NonStopSound" --self-test
 # icons 폴더의 그림을 넣고, 목록에서 처음 나오는 그림을 Finder에 보일 기본 아이콘으로 만든다.
 resources="$app/Contents/Resources"

@@ -152,7 +152,7 @@ struct StatusFacts {
         for r in readings where r.measure != .tab {
             if case .failed = r.measure { result.append(StatusLine(id: "출력을 열어 둔 앱: \(r.name)", ok: false, value: r.text)) }
             else if r.measure == .waiting { result.append(StatusLine(id: "출력을 열어 둔 앱: \(r.name)", ok: true, value: r.text)) }
-            else { result.append(StatusLine(id: "출력을 열어 둔 앱: \(r.name)", ok: true, value: r.isLoud ? "소리 남 (\(r.text))" : "조용함 (\(r.text))")) }
+            else { result.append(StatusLine(id: "출력을 열어 둔 앱: \(r.name)", ok: true, value: "\(r.state), 기준 \(Sensitivity.text(r.level)) 이상")) }
         }
         return result
     }

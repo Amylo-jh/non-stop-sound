@@ -26,6 +26,15 @@ final class Settings: ObservableObject {
     @Published var rules: [String: Double] { didSet { defaults.set(rules, forKey: "rules") } }         // 앱 id -> 초
     @Published var apps: [String: String] { didSet { defaults.set(apps, forKey: "apps") } }            // 소리를 낸 적 있는 앱
 
+    /// 다른 앱 소리가 얼마나 커야 반응할지.
+    @Published var sensitivity: Sensitivity {
+        didSet { defaults.set(sensitivity.main, forKey: "sensitivity"); defaults.set(sensitivity.apps, forKey: "sensitivities") }
+    }
+
+    @Published var noticeColored: Bool { didSet { defaults.set(noticeColored, forKey: "noticeColored"); onNotice?() } }   // 메뉴 막대 알림에 배경 색을 넣을지
+    @Published var noticeColor: String { didSet { defaults.set(noticeColor, forKey: "noticeColor"); onNotice?() } }        // "#RRGGBB"
+    var onNotice: (() -> Void)?
+
     @Published var logToFile: Bool { didSet { defaults.set(logToFile, forKey: "logToFile"); applyLog() } }
     @Published var logFolder: String { didSet { defaults.set(logFolder, forKey: "logFolder"); applyLog() } }
     @Published var logLimit: Int { didSet { defaults.set(logLimit, forKey: "logLimit"); applyLog() } }                // MB
@@ -52,6 +61,10 @@ final class Settings: ObservableObject {
         devices = defaults.dictionary(forKey: "devices") as? [String: String] ?? [:]
         rules = defaults.dictionary(forKey: "rules") as? [String: Double] ?? [:]
         apps = defaults.dictionary(forKey: "apps") as? [String: String] ?? [Switcher.chrome: "Google Chrome"]
+        sensitivity = Sensitivity(main: defaults.object(forKey: "sensitivity") as? Double ?? Sensitivity.base,
+                                  apps: defaults.dictionary(forKey: "sensitivities") as? [String: Double] ?? [:])
+        noticeColored = defaults.object(forKey: "noticeColored") as? Bool ?? true
+        noticeColor = defaults.string(forKey: "noticeColor").flatMap(RGB.init)?.hex ?? RGB.base
         logToFile = defaults.bool(forKey: "logToFile")
         logFolder = defaults.string(forKey: "logFolder") ?? Log.defaultFolder.path
         logLimit = defaults.object(forKey: "logLimit") as? Int ?? 5
@@ -167,26 +180,51 @@ final class Settings: ObservableObject {
     }
 }
 
-/// 맥의 출력 설정은 그대로 두고 고른 기기로만 짧은 소리를 낸다.
+/// 맥의 출력 설정은 그대로 두고 고른 기기로만 짧은 소리를 낸다. 예시 듣기는 같은 소리를 기준 크기에 맞춰 낸다.
 enum TestTone {
     private static var playing: NSSound?
 
-    static func play(on uid: String) -> Bool {
+    static let length = 1.8
+
+    static func play(on uid: String, peak: Float? = nil) -> Bool {
         playing?.stop()
-        guard let sound = NSSound(data: wav) else { return false }
+        guard let sound = NSSound(data: wav(peak: peak)) else { return false }
         sound.playbackDeviceIdentifier = uid
         playing = sound
         return sound.play()
     }
 
-    private static let wav: Data = {
+    /// peak: 가장 큰 순간의 크기. 정하지 않으면 듣기 편한 크기로 만든다.
+    static func wav(peak: Float? = nil) -> Data {
+        let top = bell.map(abs).max() ?? 1
+        let scale = peak.map { $0 / top } ?? 0.14
+        // 아주 작은 소리도 정확하도록 실수로 담는다.
+        func number<T: FixedWidthInteger>(_ n: T) -> Data { withUnsafeBytes(of: n.littleEndian) { Data($0) } }
+        let samples = bell.reduce(into: Data(capacity: bell.count * 4)) { $0 += number(($1 * scale).bitPattern) }
+        var data = Data("RIFF".utf8) + number(UInt32(36 + samples.count)) + Data("WAVEfmt ".utf8)
+        data += number(UInt32(16)) + number(UInt16(3)) + number(UInt16(1))
+        data += number(UInt32(rate)) + number(UInt32(rate * 4)) + number(UInt16(4)) + number(UInt16(32))
+        data += Data("data".utf8) + number(UInt32(samples.count))
+        return data + samples
+    }
+
+    /// 만든 소리에서 가장 큰 값. 시험에 쓴다.
+    static func peak(of wav: Data) -> Float {
+        let samples = wav.dropFirst(44)
+        return stride(from: samples.startIndex, to: samples.endIndex, by: 4).reduce(0) { top, i in
+            let bits = samples[i..<i + 4].reversed().reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+            return max(top, abs(Float(bitPattern: bits)))
+        }
+    }
+
+    private static let rate = 44100.0
+    private static let bell: [Float] = {
         // 작은 종을 두 번 친 소리. 배음이 정수배가 아니고 높은 배음일수록 빨리 사라져야 종처럼 들린다.
-        let rate = 44100.0, length = 1.8
         let strikes: [(at: Double, pitch: Double)] = [(0, 1046.5), (0.18, 1568.0)]
         let partials: [(ratio: Double, level: Double, decay: Double)] = [
             (1, 1, 0.5), (2.76, 0.35, 0.22), (5.4, 0.15, 0.1), (8.93, 0.06, 0.05),
         ]
-        var samples = Data()
+        var samples: [Float] = []
         for i in 0..<Int(rate * length) {
             let t = Double(i) / rate
             var value = 0.0
@@ -199,14 +237,8 @@ enum TestTone {
                 }
             }
             let fade = min(1, (length - t) / 0.05)
-            let sample = Int16(value * fade * 0.14 * 32767)
-            withUnsafeBytes(of: sample.littleEndian) { samples.append(contentsOf: $0) }
+            samples.append(Float(value * fade))
         }
-        func number<T: FixedWidthInteger>(_ n: T) -> Data { withUnsafeBytes(of: n.littleEndian) { Data($0) } }
-        var data = Data("RIFF".utf8) + number(UInt32(36 + samples.count)) + Data("WAVEfmt ".utf8)
-        data += number(UInt32(16)) + number(UInt16(1)) + number(UInt16(1))
-        data += number(UInt32(rate)) + number(UInt32(rate * 2)) + number(UInt16(2)) + number(UInt16(16))
-        data += Data("data".utf8) + number(UInt32(samples.count))
-        return data + samples
+        return samples
     }()
 }

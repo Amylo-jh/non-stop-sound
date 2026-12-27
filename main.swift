@@ -6,7 +6,7 @@ if Bridge.isRelay { Bridge.relay() }
 if CommandLine.arguments.contains("--self-test") {
     let passed = [Switcher.selfTest(), Log.selfTest(), Power.selfTest(), StatusFacts.selfTest(),
                   Reading.selfTest(), SoundLog.selfTest(), Activity.selfTest(), SoundOrder.selfTest(),
-                  AppIcon.selfTest(), Hold.selfTest(), ExtensionUpdate.selfTest()]
+                  AppIcon.selfTest(), Hold.selfTest(), Sensitivity.selfTest(), Preview.selfTest(), Notice.selfTest(), ExtensionUpdate.selfTest()]
     exit(passed.contains(false) ? 1 : 0)
 }
 if CommandLine.arguments.contains("--icons") { AppIcon.all.forEach { print($0.file) }; exit(0) }      // build.sh가 쓴다
@@ -25,6 +25,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let listener = Listener()
     private var switcher = Switcher()
     private var hold = Hold()
+    private var gate = SoundGate()
+    private var preview: Preview?
+    private var previewLevel = Sensitivity.base
+    private var previewID: String?
+    private var loggedSensitivity = Sensitivity()
+    private var changingSensitivity: (value: Sensitivity, at: Date)?
     private var heldAt = Date.distantPast               // 메뉴 막대에 글자를 보이기 시작한 때
     private var output: String?                         // 마지막으로 본 출력 기기 uid
     private var update = ExtensionUpdate.current
@@ -50,6 +56,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private(set) var stateText = ""
     private(set) var activityNow = Activity.setup
     private var barNow = ""
+    private var deaf = false
+    private let notice = NoticePlayer()
+    private var noticePreviewAt = Date.distantPast
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     /// 지금 소리가 나는 앱들. 소리를 확인하지 않는 동안에는 nil이다.
     private(set) var sounding: [SoundingApp]?
@@ -83,6 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         Log.shared.add("앱 시작 \(Self.version)")
         settings.applyLog()
+        loggedSensitivity = settings.sensitivity
+        settings.onNotice = { [weak self] in self?.showBar() }
         settings.onSwitch = { [weak self] in self?.release("자동 전환을 껐다 켬") }
         settings.onQueueEnd = { [weak self] in self?.queueEndChanged() }
         bridge.start()
@@ -113,6 +124,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let output = Audio.currentOutput()
         watchOutput(output)
         checkExtension()
+        noteSensitivity()
+        stepPreview()
         guard settings.setupDone else { return idle(.setup) }
         switch settings.power(at: Date()) {
         case .on: break
@@ -148,7 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // 크롬 소리는 탭을 구분할 수 있는 확장이 알려 준다.
         let running = Audio.runningSources().filter { !Self.isChrome($0.value.id) }
         for s in running.values where settings.apps[s.id] != s.name { settings.apps[s.id] = s.name }
-        readings = listener.measure(running)
+        readings = gate.apply(listener.measure(running), settings.sensitivity, now: Date())
         if music.others { readings.append(Reading(id: Switcher.chrome, name: "Google Chrome", measure: .tab)) }
         let now = Date()
         for line in soundLog.update(readings, rule: rule, now: now) { Log.shared.add(line) }
@@ -172,12 +185,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let who = excused.sorted().map { settings.apps[$0] ?? $0 }.joined(separator: ", ")
             decide("직접 재생 감지: \(who) 소리가 나도 음악을 계속 재생합니다. 5초 넘게 조용해지면 평소 규칙으로 돌아갑니다")
         }
-        note("order", "음악 탭에 지시: " + (step == .hold ? "없음 (멈춰 둠)" : step == .wait ? "없음 (멈춘 까닭을 확인하는 중)" : order == .play ? "재생" : order == .pause ? "멈춤" : "없음 (직접 트는지 지켜봄)"), limited: "음악 탭에 지시")
+        note("order", "음악 탭에 지시: " + (preview?.silences == true && step != .hold ? "멈춤 (예시 듣기)" : step == .hold ? "없음 (멈춰 둠)" : step == .wait ? "없음 (멈춘 까닭을 확인하는 중)" : order == .play ? "재생" : order == .pause ? "멈춤" : "없음 (직접 트는지 지켜봄)"), limited: "음악 탭에 지시")
         sounding = heard.map { SoundingApp(id: $0.id, name: $0.name, blocking: !play && switcher.blockers.contains($0.id)) }
             .sorted { $0.name < $1.name }
         if let reason = hold.reason {
             bridge.send("none")
             return setState(.held(reason), listening: true)
+        }
+        if preview?.silences == true {
+            bridge.send("pause", hurry: true)
+            return setState(.playing(music.title), listening: true)
         }
         guard play else {
             bridge.send(order.rawValue)
@@ -198,6 +215,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    // MARK: 예시 듣기
+
+    /// 재생하지 못했을 때 settings.failedTone에 적는 이름. 앱의 예시에는 뒤에 앱 id를 붙인다.
+    static let previewTone = "preview:"
+
+    /// 지금 기준과 같은 크기의 소리를 들려준다. 음악이 나오고 있으면 잠깐 멈춘다.
+    func playPreview(_ id: String?) {
+        previewID = id
+        previewLevel = id.map(settings.sensitivity.level) ?? settings.sensitivity.main
+        let playing = bridge.music.map { !$0.paused } ?? false
+        preview = Preview(musicPlaying: playing || preview?.musicWasPlaying == true, now: Date())
+        tick()
+    }
+
+    private func stepPreview() {
+        guard var p = preview else { return }
+        if p.step(musicPaused: bridge.music?.paused ?? true, length: TestTone.length + 0.3, now: Date()) {
+            let output = Audio.currentOutput()
+            let ok = output.map { TestTone.play(on: $0.uid, peak: Sensitivity.peak(previewLevel)) } ?? false
+            settings.failedTone = ok ? nil : Self.previewTone + (previewID ?? "")
+            Log.shared.add("예시 듣기: \(Sensitivity.text(previewLevel))" + (ok ? "" : ", 재생하지 못함") + (p.musicWasPlaying ? " (음악을 잠깐 멈춤)" : ""))
+        }
+        preview = p.isDone ? nil : p
+    }
+
+    /// 슬라이더를 움직이는 동안에는 적지 않고, 1초 동안 그대로면 한 번 적는다.
+    private func noteSensitivity() {
+        let now = settings.sensitivity
+        guard now != loggedSensitivity else { changingSensitivity = nil; return }
+        guard let changing = changingSensitivity, changing.value == now else { changingSensitivity = (now, Date()); return }
+        guard Date().timeIntervalSince(changing.at) >= 1 else { return }
+        now.changes(from: loggedSensitivity, names: settings.apps).forEach(Log.shared.add)
+        loggedSensitivity = now
+        changingSensitivity = nil
+    }
+
     // MARK: 멈춰 두기
 
     /// 멈춰 두기가 시작되거나 끝나면 기록하고, 시작할 때 메뉴 막대에 잠깐 알린다.
@@ -207,6 +260,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let result = change(&hold)
         if let reason = hold.reason, reason != before {
             heldAt = Date()
+            noticePreviewAt = .distantPast
             Log.shared.add("음악을 멈춰 둠: " + reason.why)
         } else if before != nil, hold.reason == nil {
             Log.shared.add("음악 멈춰 두기 끝: " + why)
@@ -257,7 +311,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if hold.reason != nil, let music = bridge.music, !music.paused { changeHold(leaving: "YouTube Music에서 재생함") { $0.played() } }
         sounding = nil
         quiet()
-        bridge.send(Date() < pauseUntil ? "pause" : "none")
+        if preview?.silences == true { bridge.send("pause", hurry: true) }
+        else if preview?.resumes == true { bridge.send("play", start: true) }
+        else { bridge.send(Date() < pauseUntil ? "pause" : "none") }
         setState(activity)
     }
 
@@ -274,7 +330,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func rule(_ id: String) -> String {
         let seconds = settings.delay(id)
-        return Settings.delays.first { $0.0 == seconds }?.1 ?? "\(seconds)초 이상"
+        let time = Settings.delays.first { $0.0 == seconds }?.1 ?? "\(seconds)초 이상"
+        // 크롬 탭과 무시하는 앱에는 크기 기준이 없다.
+        return id == Switcher.chrome || seconds < 0 ? time : time + ", \(Sensitivity.text(settings.sensitivity.level(id))) 이상"
     }
 
     private func decide(_ line: String) {
@@ -288,19 +346,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// listening: 앱 소리를 확인하는 중인지. 그때 권한이 없으면 어떤 상태에서든 함께 알린다.
     private func setState(_ activity: Activity, listening: Bool = false) {
         activityNow = activity
-        let deaf = listening && !settings.meterGranted
+        deaf = listening && !settings.meterGranted
         let text = activity.text + (deaf ? " · 다른 앱 소리는 감지 못 함" : "")
-        let bar = activity.bar(deaf: deaf, heldFor: Date().timeIntervalSince(heldAt))
-        if stateText != text || barNow != bar.icon + bar.title {
-            stateText = text
-            barNow = bar.icon + bar.title
-            let image = NSImage(systemSymbolName: bar.icon, accessibilityDescription: text)
-            image?.isTemplate = true
-            item.button?.image = image
-            item.button?.imagePosition = bar.title.isEmpty ? .imageOnly : .imageLeading
-            item.button?.title = bar.title
-            item.button?.toolTip = text
-        }
+        stateText = text
+        showBar()
         // 곡 제목은 기록하지 않는다. 음악을 멈추고 튼 까닭은 decide()가 따로 남긴다.
         let line: String
         switch activity {
@@ -308,6 +357,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         default: line = activity.text
         }
         if line != lastLog { lastLog = line; if !line.isEmpty { Log.shared.add(line) } }
+    }
+
+    /// 메뉴 막대의 그림과 글자를 지금 상태에 맞춘다. 바뀐 것이 없으면 그대로 둔다.
+    private func showBar() {
+        guard let button = item?.button else { return }
+        if button.toolTip != stateText {
+            button.toolTip = stateText
+            button.setAccessibilityLabel(stateText)
+        }
+        var (icon, title) = activityNow.bar(deaf: deaf, heldFor: Date().timeIntervalSince(heldAt))
+        var since = heldAt
+        if title.isEmpty, Date().timeIntervalSince(noticePreviewAt) < Notice.length {
+            (icon, title, since) = (Activity.held(.owner).icon, Hold.Reason.owner.title, noticePreviewAt)
+        }
+        let color = title.isEmpty || !settings.noticeColored ? nil : RGB(settings.noticeColor)
+        let look = title.isEmpty ? icon : "\(icon) \(title) \(color?.hex ?? "") \(since.timeIntervalSince1970)"
+        guard barNow != look else { return }
+        barNow = look
+        notice.stop()
+        if let color {
+            let steady = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            notice.show(on: button, icon: icon, title: title, color: color, notice: Notice(since: since, steady: steady)) { [weak self] in self?.showBar() }
+            return
+        }
+        // 시스템이 메뉴 막대에 맞춰 색을 입히는 그림으로 되돌린다.
+        let image = NSImage(systemSymbolName: icon, accessibilityDescription: stateText)
+        image?.isTemplate = true
+        button.image = image
+        button.imagePosition = title.isEmpty ? .imageOnly : .imageLeading
+        button.title = title
+    }
+
+    /// 음악은 그대로 두고 메뉴 막대 알림만 보여 준다.
+    func previewNotice() {
+        noticePreviewAt = Date()
+        showBar()
     }
 
     /// 값이 바뀐 때에만 기록한다.
@@ -325,6 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let page { settings.page = page }
         settings.refresh(chromeConnected: bridge.music != nil)
         model.pointerOverSounds = false
+        if !window.isVisible { model.showDetails = false }
         refreshModel(opening: true)
         NSApp.setActivationPolicy(.regular)
         // 정책이 바뀐 다음 차례에 활성화해야 위쪽 메뉴가 비어 보이지 않는다.
@@ -366,14 +452,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         set(\.deaf, sounding != nil && !settings.meterGranted)
         set(\.login, SMAppService.mainApp.status == .enabled)
 
-        let measures = Dictionary(uniqueKeysWithValues: readings.map { ($0.id, $0.measure) })
+        set(\.needsRestart, MeterPermission.needsRestart)
+        let measured = Dictionary(uniqueKeysWithValues: readings.map { ($0.id, $0) })
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let blocking = Set((sounding ?? []).filter(\.blocking).map(\.id))
         set(\.rows, Dictionary(uniqueKeysWithValues: settings.apps.map {
-            ($0.key, SoundRow(id: $0.key, name: $0.value, measure: measures[$0.key], blocking: blocking.contains($0.key)))
+            ($0.key, SoundRow(id: $0.key, name: $0.value, reading: measured[$0.key], blocking: blocking.contains($0.key),
+                              // 번들이 없는 시스템 프로세스는 켜져 있는지 알 수 없다.
+                              running: running.contains($0.key) || !$0.key.contains(".")))
         }))
+        // 슬라이더를 끄는 동안에도 줄이 움직이지 않게 한다.
+        let frozen = !opening && (model.pointerOverSounds || NSEvent.pressedMouseButtons != 0)
         var order = opening ? SoundOrder() : model.order
-        order.update(sounding: Set((sounding ?? []).map(\.id)), names: settings.apps, frozen: model.pointerOverSounds)
+        order.update(sounding: Set((sounding ?? []).map(\.id)), names: settings.apps, frozen: frozen)
         set(\.order, order)
+        var details = opening ? SoundOrder() : model.details
+        details.update(sounding: Set(measured.keys), names: settings.apps, frozen: frozen)
+        set(\.details, details)
     }
 
     // MARK: 메뉴와 화면이 함께 쓰는 동작

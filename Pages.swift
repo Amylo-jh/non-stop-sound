@@ -47,7 +47,7 @@ struct MainView: View {
         switch settings.page {
         case .playback: PlaybackPage(settings: settings, model: model, app: app)
         case .devices: DevicesPage(settings: settings)
-        case .sounds: SoundsPage(settings: settings, model: model)
+        case .sounds: SoundsPage(settings: settings, model: model, app: app)
         case .status: StatusPage(settings: settings, model: model, app: app)
         case .log: LogPage(settings: settings, app: app)
         case .general: GeneralPage(settings: settings, model: model, app: app)
@@ -135,8 +135,48 @@ private struct PlaybackPage: View {
             }
         }
         Section {
+            Toggle("배경 색으로 알리기", isOn: $settings.noticeColored)
+            if settings.noticeColored {
+                LabeledContent("색") {
+                    HStack(spacing: 8) {
+                        ForEach(RGB.presets, id: \.1) { preset($0.0, $0.1) }
+                        ColorPicker("직접 고르기", selection: Binding(
+                            get: { Color(nsColor: (RGB(settings.noticeColor) ?? .black).color) },
+                            set: { if let c = RGB(NSColor($0)) { settings.noticeColor = c.hex } }), supportsOpacity: false)
+                            .labelsHidden().help("직접 고르기")
+                    }
+                }
+            }
+            HStack {
+                Button("미리 보기") { app.previewNotice() }
+                Spacer()
+                if settings.noticeColored {
+                    Button("기본값으로") { settings.noticeColor = RGB.base }.disabled(settings.noticeColor == RGB.base)
+                }
+            }
+        } header: {
+            Text("메뉴 막대 알림")
+        } footer: {
+            Text("음악을 직접 멈추거나 플레이리스트가 끝나 멈춰 두면 메뉴 막대에 5초 동안 알립니다.")
+        }
+        Section {
             LabeledContent("YouTube Music") { Button("YouTube Music 열기") { app.openMusic() } }
         }
+    }
+}
+
+private extension PlaybackPage {
+    func preset(_ name: String, _ hex: String) -> some View {
+        let chosen = settings.noticeColor == hex
+        return Button { settings.noticeColor = hex } label: {
+            Circle().fill(Color(nsColor: (RGB(hex) ?? .black).color)).frame(width: 18, height: 18)
+                .padding(3)
+                .overlay(Circle().stroke(Color.primary, lineWidth: chosen ? 2 : 0))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain).help(name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
@@ -177,52 +217,6 @@ private struct DevicesPage: View {
             Button("테스트음") { settings.playTone(row) }
                 .disabled(!row.connected)
                 .accessibilityLabel("\(row.label) 테스트음")
-        }
-    }
-}
-
-private struct SoundsPage: View {
-    @ObservedObject var settings: Settings
-    @ObservedObject var model: ViewModel
-
-    var body: some View {
-        Section("지금 소리 나는 앱") {
-            if !model.listening {
-                Text("자동 전환이 동작할 때만 확인합니다.").foregroundStyle(.secondary)
-            } else if model.order.sounding.isEmpty {
-                Text("없음").foregroundStyle(.secondary)
-            }
-            ForEach(model.order.sounding, id: \.self) { row($0) }
-        }
-        Section {
-            ForEach(model.order.others, id: \.self) { row($0) }
-        } header: {
-            Text("소리를 낸 적 있는 앱")
-        } footer: {
-            Text("소리가 고른 시간 이상 이어질 때만 음악을 멈춥니다. 소리를 낸 앱은 자동으로 목록에 추가됩니다.")
-        }
-    }
-
-    @ViewBuilder private func row(_ id: String) -> some View {
-        if let row = model.rows[id] {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.name).lineLimit(1)
-                    Text(row.text).font(.caption).foregroundStyle(row.blocking ? Color.orange : Color.secondary)
-                }
-                Spacer()
-                ProgressView(value: row.level ?? 0)
-                    .frame(width: 70)
-                    .opacity(row.level == nil ? 0 : 1)
-                    .accessibilityHidden(row.level == nil)
-                    .accessibilityLabel("\(row.name) 소리 크기")
-                    .accessibilityValue(row.text)
-                Picker("\(row.name) 규칙", selection: Binding(get: { settings.delay(id) }, set: { settings.setRule(id, $0) })) {
-                    ForEach(Settings.delays, id: \.0) { Text($0.1).tag($0.0) }
-                }
-                .labelsHidden()
-                .frame(width: 110)
-            }
         }
     }
 }

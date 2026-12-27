@@ -107,24 +107,22 @@ enum Activity: Equatable {
 struct SoundRow: Identifiable, Equatable {
     let id: String
     let name: String
-    let measure: Reading.Measure?       // 출력을 열지 않았거나 확인하지 않는 동안에는 nil
+    let reading: Reading?       // 출력을 열지 않았거나 확인하지 않는 동안에는 nil
     let blocking: Bool
+    var running = true          // 앱이 켜져 있는지
 
     var text: String {
-        guard let measure else { return "소리 없음" }
-        let sound: String
-        switch measure {
-        case .tab: sound = "크롬 탭에서 소리 남"
-        case .failed, .waiting: sound = Reading(id: id, name: name, measure: measure).text
-        case .peak(let peak): sound = Meter.isLoud(peak) ? "소리 남 (\(decibels(peak)))" : "조용함"
-        }
+        guard let reading else { return running ? "소리 없음" : "실행 중 아님" }
+        let sound = reading.measure == .tab ? "크롬 탭에서 소리 남" : reading.state
         return blocking ? sound + " · 음악을 멈추게 함" : sound
     }
 
-    /// 막대로 보일 크기. -60 dB가 0, 0 dB가 1이다.
+    var isLoud: Bool { reading?.isLoud ?? false }
+
+    /// 막대로 보일 크기. 민감도 슬라이더와 같은 눈금이다.
     var level: Double? {
-        guard case .peak(let peak) = measure else { return nil }
-        return peak <= 0 ? 0 : min(1, max(0, (20 * log10(Double(peak)) + 60) / 60))
+        guard case .peak(let peak) = reading?.measure else { return nil }
+        return peak <= 0 ? 0 : Sensitivity.position(20 * log10(Double(peak)))
     }
 }
 
@@ -162,8 +160,11 @@ struct SoundOrder: Equatable {
         check(o == SoundOrder(sounding: ["c", "a"], others: ["b", "d"]), "포인터가 있는 동안에는 줄이 움직이지 않는다")
         o.update(sounding: ["b"], names: names, frozen: false)
         check(o == SoundOrder(sounding: ["b"], others: ["a", "c"]), "포인터가 나가면 다시 맞춘다")
-        let loud = SoundRow(id: "a", name: "가", measure: .peak(0.1), blocking: true)
-        check(loud.text == "소리 남 (-20 dB) · 음악을 멈추게 함" && abs(loud.level! - 2.0 / 3) < 0.001, "크기와 멈춘 까닭을 보인다")
+        let loud = SoundRow(id: "a", name: "가", reading: Reading(id: "a", name: "가", measure: .peak(0.1)), blocking: true)
+        check(loud.text == "소리 남 (-20 dB) · 음악을 멈추게 함" && abs(loud.level! - 1) < 0.001, "크기와 멈춘 까닭을 보인다")
+        let small = SoundRow(id: "a", name: "가", reading: Reading(id: "a", name: "가", measure: .peak(0.01), level: -30), blocking: false)
+        check(small.text == "기준보다 작은 소리 (-40 dB)" && SoundRow(id: "a", name: "가", reading: nil, blocking: false, running: false).text == "실행 중 아님",
+              "기준보다 작은 소리와 꺼진 앱을 구분해 보인다")
         return ok
     }
 }
@@ -176,7 +177,10 @@ final class ViewModel: ObservableObject {
     @Published var lines: [StatusLine] = []
     @Published var needsAttention = false
     @Published var rows: [String: SoundRow] = [:]
-    @Published var order = SoundOrder()
+    @Published var order = SoundOrder()        // 지금 소리 나는 앱이 먼저
+    @Published var details = SoundOrder()      // 출력을 열어 둔 앱이 먼저
+    @Published var showDetails = false         // 앱별 세부 설정을 펼쳤는지
+    @Published var needsRestart = false
     @Published var login = false
     var pointerOverSounds = false
 }

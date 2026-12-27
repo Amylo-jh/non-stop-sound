@@ -71,7 +71,7 @@ struct SoundLog {
                 if case .waiting = r.measure { o.measuredSince = now }
                 if !o.loud, !o.quietNoted, failure == nil, now.timeIntervalSince(o.measuredSince) >= 10 {
                     o.quietNoted = true
-                    lines.append((r.id, "출력만 열어 둠: \(label), 들리는 소리 없음 (10초 동안 최대 \(decibels(o.peak)))"))
+                    lines.append((r.id, "출력만 열어 둠: \(label), 기준보다 큰 소리 없음 (10초 동안 최대 \(decibels(o.peak)))"))
                 }
                 open[r.id] = o
             }
@@ -123,7 +123,7 @@ struct SoundLog {
         var log = SoundLog()
         check(log.update(r(.peak(0)), rule: rule, now: at(0)) == ["출력 엶: A (a.b), 규칙 3초 이상"], "조용히 출력을 열면 적는다")
         check(log.update(r(.peak(0.0005)), rule: rule, now: at(5)).isEmpty, "바뀐 것이 없으면 적지 않는다")
-        check(log.update(r(.peak(0)), rule: rule, now: at(10)).first?.contains("들리는 소리 없음 (10초 동안 최대 -66 dB)") == true, "조용한 앱의 크기를 한 번 적는다")
+        check(log.update(r(.peak(0)), rule: rule, now: at(10)).first?.contains("기준보다 큰 소리 없음 (10초 동안 최대 -66 dB)") == true, "조용한 앱의 크기를 한 번 적는다")
         check(log.update(r(.peak(0.01)), rule: rule, now: at(20)) == ["소리 시작: A (a.b), -40 dB, 규칙 3초 이상"], "소리 시작")
         _ = log.update(r(.peak(0.1)), rule: rule, now: at(21))
         _ = log.update(r(.peak(0.01)), rule: rule, now: at(22))
