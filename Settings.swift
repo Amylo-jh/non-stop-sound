@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 
 struct DeviceRow: Identifiable, Equatable {
     let id: String
@@ -15,6 +14,8 @@ final class Settings: ObservableObject {
     static let ignore = -1.0
     static let delays: [(Double, String)] = [(ignore, "무시"), (1, "1초 이상"), (3, "3초 이상"), (5, "5초 이상"), (10, "10초 이상")]
 
+    static let pauses: [(minutes: Double, title: String, short: String)] = [(30, "30분 동안 끄기", "30분"), (60, "1시간 동안 끄기", "1시간")]
+
     private let defaults = UserDefaults.standard
 
     @Published private(set) var enabled: Bool { didSet { defaults.set(enabled, forKey: "enabled") } }
@@ -28,6 +29,8 @@ final class Settings: ObservableObject {
     @Published var logToFile: Bool { didSet { defaults.set(logToFile, forKey: "logToFile"); applyLog() } }
     @Published var logFolder: String { didSet { defaults.set(logFolder, forKey: "logFolder"); applyLog() } }
     @Published var logLimit: Int { didSet { defaults.set(logLimit, forKey: "logLimit"); applyLog() } }                // MB
+
+    @Published var page: Page { didSet { defaults.set(page.rawValue, forKey: "page") } }              // 마지막으로 본 화면
 
     @Published private(set) var rows: [DeviceRow] = []
     @Published private(set) var chromeConnected = false
@@ -45,6 +48,7 @@ final class Settings: ObservableObject {
         logToFile = defaults.bool(forKey: "logToFile")
         logFolder = defaults.string(forKey: "logFolder") ?? Log.defaultFolder.path
         logLimit = defaults.object(forKey: "logLimit") as? Int ?? 5
+        page = defaults.string(forKey: "page").flatMap(Page.init) ?? .playback
         // 1.0에서 무시하도록 고른 앱을 옮긴다.
         if let old = defaults.dictionary(forKey: "ignored") as? [String: String] {
             for (id, name) in old { rules[id] = Self.ignore; apps[id] = name }
@@ -70,6 +74,9 @@ final class Settings: ObservableObject {
         return power
     }
 
+    /// 화면에 보일 상태. power(at:)과 달리 아무것도 바꾸지 않는다.
+    var shownPower: Power { Power(enabled: enabled, pausedUntil: pausedUntil, now: Date()) }
+
     func pause(minutes: Double) {
         guard enabled else { return }
         let end = Date().addingTimeInterval(minutes * 60)
@@ -86,6 +93,7 @@ final class Settings: ObservableObject {
         enabled = on
     }
 
+    var hasDevice: Bool { allDevices || !devices.isEmpty }
     func isChosen(_ uid: String) -> Bool { allDevices || devices[uid] != nil }
     func choose(_ row: DeviceRow, _ on: Bool) { devices[row.id] = on ? row.name : nil }
     func playTone(_ row: DeviceRow) { failedTone = TestTone.play(on: row.id) ? nil : row.id }
@@ -177,132 +185,4 @@ enum TestTone {
         data += Data("data".utf8) + number(UInt32(samples.count))
         return data + samples
     }()
-}
-
-struct SettingsView: View {
-    @ObservedObject var settings: Settings
-    @ObservedObject var log = Log.shared
-    let done: () -> Void
-
-    static let chromeSteps = "1. 크롬 주소창에 chrome://extensions 를 입력하고 오른쪽 위 개발자 모드를 켭니다.\n2. 아래 버튼으로 연 폴더를 그 페이지로 끌어다 놓습니다.\n3. 30초쯤 안에 '연결됨'으로 바뀝니다."
-
-    static func revealExtension() {
-        NSWorkspace.shared.activateFileViewerSelecting([FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Applications/NonStopSound-extension")])
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    Toggle("모든 기기", isOn: $settings.allDevices)
-                    ForEach(settings.rows) { row in device(row) }
-                } header: {
-                    Text("어떤 기기로 들을 때 음악을 이어 줄까요?")
-                } footer: {
-                    Text("고른 기기로 소리가 나가고 있을 때만 동작합니다. 블루투스 기기는 연결하면 목록에 나타납니다.")
-                }
-
-                Section("크롬 연결") {
-                    status(settings.chromeConnected, on: "연결됨", off: "연결 안 됨")
-                    if !settings.chromeConnected {
-                        Text(Self.chromeSteps)
-                            .font(.callout).foregroundStyle(.secondary)
-                        Button("확장 프로그램 폴더 보기", action: Self.revealExtension)
-                    }
-                }
-
-                Section("소리 측정 권한") {
-                    status(settings.meterGranted, on: "허용됨", off: "아직 허용되지 않음")
-                    if !settings.meterGranted {
-                        Text("시작한 뒤 macOS가 물으면 허용해 주세요. 다른 앱에서 실제로 소리가 나는지 크기만 확인하고 저장하지 않습니다. 허용한 뒤에도 그대로면 앱을 다시 켜 주세요.")
-                            .font(.callout).foregroundStyle(.secondary)
-                    }
-                }
-
-                Section {
-                    ForEach(settings.apps.sorted { $0.value < $1.value }, id: \.key) { id, name in
-                        Picker(name, selection: Binding(get: { settings.delay(id) }, set: { settings.setRule(id, $0) })) {
-                            ForEach(Settings.delays, id: \.0) { Text($0.1).tag($0.0) }
-                        }
-                    }
-                } header: {
-                    Text("앱별 소리")
-                } footer: {
-                    Text("소리가 고른 시간 이상 이어질 때만 음악을 멈춥니다. 소리를 낸 앱은 자동으로 목록에 추가됩니다.")
-                }
-
-                Section {
-                    Toggle("로그를 파일로 저장", isOn: $settings.logToFile)
-                    if settings.logToFile {
-                        LabeledContent("폴더") {
-                            HStack {
-                                Text((settings.logFolder as NSString).abbreviatingWithTildeInPath)
-                                    .lineLimit(1).truncationMode(.middle)
-                                Button("바꾸기…", action: chooseLogFolder).fixedSize()
-                            }
-                        }
-                        Picker("최대 용량", selection: $settings.logLimit) {
-                            ForEach([1, 5, 20], id: \.self) { Text("\($0) MB").tag($0) }
-                        }
-                        if let problem = log.problem {
-                            Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Color.orange)
-                        }
-                    }
-                } header: {
-                    Text("로그")
-                } footer: {
-                    Text("끄면 최근 1 MB까지만 메모리에 두고, 앱을 종료하면 사라집니다. 상태와 앱 이름만 남기며 곡 제목은 남기지 않습니다.")
-                }
-            }
-            .formStyle(.grouped)
-            Divider()
-            HStack {
-                Spacer()
-                Button(settings.setupDone ? "완료" : "시작하기", action: done)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!settings.allDevices && settings.devices.isEmpty)
-            }
-            .padding(12)
-        }
-        .frame(width: 520, height: 640)
-    }
-
-    private func chooseLogFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.directoryURL = URL(fileURLWithPath: settings.logFolder)
-        panel.prompt = "선택"
-        if panel.runModal() == .OK, let url = panel.url { settings.logFolder = url.path }
-    }
-
-    private func device(_ row: DeviceRow) -> some View {
-        HStack {
-            Toggle(isOn: Binding(get: { settings.isChosen(row.id) },
-                                 set: { settings.choose(row, $0) })) {
-                Label {
-                    VStack(alignment: .leading) {
-                        Text(row.label)
-                        Text(row.connected ? row.kind.rawValue + (row.current ? " · 현재 출력 중" : "") : "연결 안 됨")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                } icon: {
-                    Image(systemName: row.kind.icon).frame(width: 22)
-                }
-            }
-            .toggleStyle(.checkbox)
-            .disabled(settings.allDevices)
-            Spacer()
-            if settings.failedTone == row.id { Text("재생 실패").font(.caption).foregroundStyle(.red) }
-            Button("테스트음") { settings.playTone(row) }
-                .disabled(!row.connected)
-        }
-    }
-
-    private func status(_ ok: Bool, on: String, off: String) -> some View {
-        Label(ok ? on : off, systemImage: ok ? "checkmark.circle.fill" : "exclamationmark.circle")
-            .foregroundStyle(ok ? Color.green : Color.orange)
-    }
 }

@@ -70,7 +70,7 @@ extension AppDelegate {
         items.append(ActionItem("설정…") { [weak self] in self?.openSettings() })
         items.append(loginItem())
         items.append(.separator())
-        items.append(ActionItem("종료", key: "q") { NSApp.terminate(nil) })
+        items.append(ActionItem("종료", key: "q") { [weak self] in self?.quit() })
         return items
     }
 
@@ -84,7 +84,7 @@ extension AppDelegate {
         if let end = power.end {
             items.append(ActionItem("지금 다시 켜기 (\(Power.clock(end))에 자동으로 켜짐)") { [weak self] in self?.settings.setEnabled(true) })
         }
-        for (title, minutes) in [("30분 동안 끄기", 30.0), ("1시간 동안 끄기", 60.0)] {
+        for (minutes, title, _) in Settings.pauses {
             items.append(ActionItem(title, usable: power.canPause) { [weak self] in self?.settings.pause(minutes: minutes) })
         }
         items.append(.separator())
@@ -115,7 +115,7 @@ extension AppDelegate {
             ActionItem("사용법") { [weak self] in self?.showGuide() },
             ActionItem("크롬 확장 프로그램 연결 방법") { [weak self] in self?.showChromeGuide() },
             .separator(),
-            ActionItem("연결 및 권한 상태…") { [weak self] in self?.showStatus() },
+            ActionItem("연결 및 권한 상태…") { [weak self] in self?.openSettings(.status) },
             ActionItem("로그 보기") { [weak self] in self?.showLog() },
             ActionItem("로그 내보내기…") { [weak self] in self?.exportLog() },
         ]
@@ -133,7 +133,7 @@ extension AppDelegate {
                     .separator(),
                     NSMenuItem(title: "\(name) 가리기", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
                     .separator(),
-                    ActionItem("종료", key: "q") { NSApp.terminate(nil) },
+                    ActionItem("종료", key: "q") { [weak self] in self?.quit() },
                 ]
             },
             LiveMenu("재생") { [weak self] in self?.playbackItems() ?? [] },
@@ -169,6 +169,7 @@ extension AppDelegate {
         items.append(.submenu("테스트음 재생", settings.rows.filter(\.connected).map { row in
             ActionItem(row.label) { [weak self] in self?.settings.playTone(row) }
         }))
+        items.append(ActionItem("기기 화면 열기…") { [weak self] in self?.openSettings(.devices) })
         return items
     }
 
@@ -187,6 +188,8 @@ extension AppDelegate {
             items.append(.label("소리를 낸 적 있는 앱"))
             items += others.map { ruleItem($0.key, $0.value) }
         }
+        items.append(.separator())
+        items.append(ActionItem("앱 소리 화면 열기…") { [weak self] in self?.openSettings(.sounds) })
         return items
     }
 
@@ -209,17 +212,10 @@ extension AppDelegate {
         front()
         let alert = NSAlert()
         alert.messageText = "크롬 확장 프로그램 연결 방법"
-        alert.informativeText = SettingsView.chromeSteps
+        alert.informativeText = Self.chromeSteps
         alert.addButton(withTitle: "확인")
         alert.addButton(withTitle: "확장 프로그램 폴더 보기")
-        if alert.runModal() == .alertSecondButtonReturn { SettingsView.revealExtension() }
-    }
-
-    func showStatus() {
-        front()
-        refreshStatus()
-        if !statusWindow.isVisible { statusWindow.center() }
-        statusWindow.makeKeyAndOrderFront(nil)
+        if alert.runModal() == .alertSecondButtonReturn { revealExtension() }
     }
 
     func showLog() {
@@ -242,7 +238,7 @@ extension AppDelegate {
     Non-Stop Sound는 다른 소리가 나면 크롬의 YouTube Music을 멈추고, 그 소리가 그치면 이어서 재생합니다.
 
     처음 시작하기
-    1. 설정 창에서 음악을 이어 들을 기기를 고릅니다.
+    1. 처음 뜨는 창에서 음악을 이어 들을 기기를 고릅니다.
     2. 크롬에 확장 프로그램을 추가합니다. (도움말 > 크롬 확장 프로그램 연결 방법)
     3. 시작하기를 누르고 macOS가 물으면 시스템 오디오 녹음을 허용합니다.
     4. YouTube Music에서 곡을 하나 재생합니다.
@@ -256,6 +252,6 @@ extension AppDelegate {
     잘 안 될 때
     도움말 > 연결 및 권한 상태에서 문제와 할 일을 확인하세요.
 
-    위쪽 메뉴는 설정 창이 열려 있는 동안에만 보입니다. 평소에는 메뉴 막대의 아이콘을 누르세요.
+    모든 설정과 기능은 이 앱의 창에 있습니다. 창을 닫아도 메뉴 막대의 아이콘에서 다시 열 수 있습니다. 위쪽 메뉴는 창이 열려 있는 동안에만 보입니다.
     """
 }

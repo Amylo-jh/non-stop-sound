@@ -5,7 +5,7 @@ import SwiftUI
 if Bridge.isRelay { Bridge.relay() }
 if CommandLine.arguments.contains("--self-test") {
     let passed = [Switcher.selfTest(), Log.selfTest(), Power.selfTest(), StatusFacts.selfTest(),
-                  Reading.selfTest(), SoundLog.selfTest()]
+                  Reading.selfTest(), SoundLog.selfTest(), Activity.selfTest(), SoundOrder.selfTest()]
     exit(passed.contains(false) ? 1 : 0)
 }
 if CommandLine.arguments.contains("--permission") { exit(MeterPermission.ask().rawValue) }
@@ -31,14 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private(set) lazy var logWindow = TextWindow(title: "로그", size: NSSize(width: 640, height: 420),
                                                  font: .monospacedSystemFont(ofSize: 11, weight: .regular),
                                                  button: "내보내기…") { [weak self] in self?.exportLog() }
-    private let statusModel = StatusModel()
-    private(set) lazy var statusWindow: NSWindow = {
-        let w = NSWindow(contentViewController: NSHostingController(rootView: StatusView(model: statusModel)))
-        w.title = "연결 및 권한 상태"
-        w.styleMask = [.titled, .closable, .miniaturizable]
-        w.isReleasedWhenClosed = false
-        return w
-    }()
+    private let model = ViewModel()
     private var item: NSStatusItem!
     private var timer: Timer?
     private var activity: NSObjectProtocol?
@@ -48,18 +41,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var openedMusic = false
     private var refreshedAt = Date.distantPast
     private(set) var stateText = ""
+    private var activityNow = Activity.setup
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     /// 지금 소리가 나는 앱들. 소리를 확인하지 않는 동안에는 nil이다.
     private(set) var sounding: [SoundingApp]?
     private var lastLog = ""
     private var noted: [String: String] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings) { [weak self] in
-            self?.settings.setupDone = true
-            self?.window.close()
-        }))
+        let view = NSHostingController(rootView: MainView(settings: settings, model: model, app: self))
+        view.sizingOptions = [.minSize]
+        window = NSWindow(contentViewController: view)
         window.title = "Non-Stop Sound"
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.setContentSize(NSSize(width: 760, height: 560))
+        window.center()
+        window.setFrameAutosaveName("main")
         window.isReleasedWhenClosed = false
         window.delegate = self
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -69,14 +66,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item.menu = LiveMenu { [weak self] in self?.statusItems() ?? [] }
         Log.shared.onAdd = { [weak self] in self?.logWindow.append($0, dropping: $1) }
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "소리 감지")
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         // 확인용: --log-to 경로. 설정을 바꾸지 않고 로그를 다른 파일에도 적는다.
         if let i = CommandLine.arguments.firstIndex(of: "--log-to"), i + 1 < CommandLine.arguments.count {
             let path = CommandLine.arguments[i + 1]
             FileManager.default.createFile(atPath: path, contents: nil)
             Log.shared.copy = FileHandle(forWritingAtPath: path)
         }
-        Log.shared.add("앱 시작 \(version)")
+        Log.shared.add("앱 시작 \(Self.version)")
         settings.applyLog()
         bridge.start()
         let t = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in self?.tick() }
@@ -94,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: 자동 전환
 
     private func tick() {
+        defer { refreshModel() }
         if Date().timeIntervalSince(refreshedAt) > 1 {
             refreshedAt = Date()
             settings.refresh(chromeConnected: bridge.music != nil)
@@ -101,21 +98,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             note("meter", "소리 측정 권한: " + MeterPermission.current.text)
             for (key, skipped) in limiter.expired(now: Date()) { Log.shared.add("\(key): 1분 동안 비슷한 기록 \(skipped)줄을 줄였습니다") }
             note("output", "출력 기기: " + (Audio.currentOutput()?.name ?? "없음"))
-            if statusWindow.isVisible { refreshStatus() }
         }
-        guard settings.setupDone else { return idle("설정을 마쳐 주세요") }
+        guard settings.setupDone else { return idle(.setup) }
         switch settings.power(at: Date()) {
         case .on: break
-        case .off: return idle("자동 전환 꺼짐")
-        case .paused(let end): return idle("\(Power.clock(end))까지 자동 전환 꺼짐")
+        case .off: return idle(.off)
+        case .paused(let end): return idle(.paused(end))
         }
-        guard settings.allows(Audio.currentOutput()) else { return idle("지정한 기기를 기다리는 중") }
+        let output = Audio.currentOutput()
+        guard settings.allows(output) else { return idle(.waitingDevice(output?.name)) }
         guard let music = bridge.music else {
             wasActive = false
             sounding = nil
             quiet()
             bridge.send("none")
-            return setState("크롬 확장 프로그램 연결을 기다리는 중", icon: "exclamationmark.triangle")
+            return setState(.waitingChrome)
         }
         if !wasActive {
             wasActive = true
@@ -153,35 +150,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         note("order", "음악 탭에 지시: " + (order == .play ? "재생" : order == .pause ? "멈춤" : "없음 (직접 트는지 지켜봄)"), limited: "음악 탭에 지시")
         sounding = heard.map { SoundingApp(id: $0.id, name: $0.name, blocking: !play && switcher.blockers.contains($0.id)) }
             .sorted { $0.name < $1.name }
-        // 다른 앱 소리를 잴 수 없으면 어떤 상태에서든 알린다.
-        let deaf = settings.meterGranted ? "" : " · 다른 앱 소리는 감지 못 함"
         guard play else {
             bridge.send(order.rawValue)
-            let list = names.map(\.name).sorted().joined(separator: ", ")
-            return setState((list.isEmpty ? "곧 음악을 이어서 재생합니다" : "\(list) 소리 재생 중") + deaf,
-                            icon: deaf.isEmpty ? "speaker.wave.2" : "exclamationmark.triangle", log: "")
+            let list = names.map(\.name).sorted()
+            return setState(list.isEmpty ? .resuming : .holding(list), listening: true)
         }
         bridge.send("play")
         if !music.open {
             if !openedMusic { openedMusic = true; openMusic() }
-            setState("YouTube Music을 열어 주세요", icon: "music.note")
+            setState(.openMusic, listening: true)
         } else if !music.hasSong {
-            setState("YouTube Music에서 첫 곡을 골라 주세요", icon: "music.note")
+            setState(.pickSong, listening: true)
         } else if music.blocked {
-            setState("YouTube Music 창을 한 번 클릭해 주세요", icon: "exclamationmark.triangle")
+            setState(.blocked, listening: true)
         } else {
-            setState("♪ " + music.title + deaf, icon: deaf.isEmpty ? "music.note" : "exclamationmark.triangle", log: "")
+            setState(.playing(music.title), listening: true)
         }
     }
 
     /// 쉬는 상태로 들어갈 때 한 번 음악을 멈추고, 그 뒤로는 사용자가 직접 틀어도 건드리지 않는다.
-    private func idle(_ text: String) {
+    private func idle(_ activity: Activity) {
         if wasActive { pauseUntil = Date().addingTimeInterval(2) }
         wasActive = false
         sounding = nil
         quiet()
         bridge.send(Date() < pauseUntil ? "pause" : "none")
-        setState(text, icon: "moon.zzz")
+        setState(activity)
     }
 
     /// 소리 확인을 쉰다. 열어 둔 출력과 나던 소리도 기록에서 마무리한다.
@@ -208,15 +202,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         id == Switcher.chrome || id.hasPrefix("com.google.Chrome.app.") || id.hasPrefix("com.google.Chrome.helper")
     }
 
-    private func setState(_ text: String, icon: String, log: String? = nil) {
+    /// listening: 앱 소리를 확인하는 중인지. 그때 권한이 없으면 어떤 상태에서든 함께 알린다.
+    private func setState(_ activity: Activity, listening: Bool = false) {
+        activityNow = activity
+        let deaf = listening && !settings.meterGranted
+        let text = activity.text + (deaf ? " · 다른 앱 소리는 감지 못 함" : "")
         if stateText != text {
             stateText = text
-            let image = NSImage(systemSymbolName: icon, accessibilityDescription: text)
+            let image = NSImage(systemSymbolName: deaf ? "exclamationmark.triangle" : activity.icon, accessibilityDescription: text)
             image?.isTemplate = true
             item.button?.image = image
             item.button?.toolTip = text
         }
-        let line = log ?? text
+        // 곡 제목은 기록하지 않는다. 음악을 멈추고 튼 까닭은 decide()가 따로 남긴다.
+        let line: String
+        switch activity {
+        case .playing, .holding, .resuming: line = ""
+        default: line = activity.text
+        }
         if line != lastLog { lastLog = line; if !line.isEmpty { Log.shared.add(line) } }
     }
 
@@ -231,14 +234,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // MARK: 창
 
     /// 설정 창이 열려 있는 동안에만 화면 위쪽에 앱 메뉴를 보인다.
-    func openSettings() {
+    func openSettings(_ page: Page? = nil) {
+        if let page { settings.page = page }
         settings.refresh(chromeConnected: bridge.music != nil)
+        model.pointerOverSounds = false
+        refreshModel(opening: true)
         NSApp.setActivationPolicy(.regular)
         // 정책이 바뀐 다음 차례에 활성화해야 위쪽 메뉴가 비어 보이지 않는다.
         DispatchQueue.main.async { [self] in
             NSApp.activate(ignoringOtherApps: true)
             if window.isMiniaturized { window.deminiaturize(nil) }
-            else if !window.isVisible { window.center() }
             window.makeKeyAndOrderFront(nil)
         }
         // 막 켜졌을 때는 활성화가 무시되기도 한다. 그러면 위쪽 메뉴가 바뀌지 않으므로 한 번만 더 한다.
@@ -255,14 +260,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    func refreshStatus() {
+    /// 창에 보이는 값을 채운다. 바뀐 것만 바꿔 화면을 괜히 다시 그리지 않는다.
+    private func refreshModel(opening: Bool = false) {
+        guard opening || window.isVisible else { return }
+        func set<T: Equatable>(_ path: ReferenceWritableKeyPath<ViewModel, T>, _ value: T) {
+            if model[keyPath: path] != value { model[keyPath: path] = value }
+        }
         let output = Audio.currentOutput(), music = bridge.music
-        let lines = StatusFacts(connected: music != nil, open: music?.open ?? false, hasSong: music?.hasSong ?? false,
+        let facts = StatusFacts(connected: music != nil, open: music?.open ?? false, hasSong: music?.hasSong ?? false,
                                 blocked: music?.blocked ?? false, granted: MeterPermission.isGranted, output: output?.name,
                                 chosen: settings.allows(output), setupDone: settings.setupDone,
-                                power: settings.power(at: Date()), needsRestart: MeterPermission.needsRestart,
-                                readings: readings).lines
-        if lines != statusModel.lines { statusModel.lines = lines }
+                                power: settings.shownPower, needsRestart: MeterPermission.needsRestart, readings: readings)
+        set(\.lines, facts.lines)
+        set(\.needsAttention, facts.needsAttention)
+        set(\.activity, activityNow)
+        set(\.listening, sounding != nil)
+        set(\.deaf, sounding != nil && !settings.meterGranted)
+        set(\.login, SMAppService.mainApp.status == .enabled)
+
+        let measures = Dictionary(uniqueKeysWithValues: readings.map { ($0.id, $0.measure) })
+        let blocking = Set((sounding ?? []).filter(\.blocking).map(\.id))
+        set(\.rows, Dictionary(uniqueKeysWithValues: settings.apps.map {
+            ($0.key, SoundRow(id: $0.key, name: $0.value, measure: measures[$0.key], blocking: blocking.contains($0.key)))
+        }))
+        var order = opening ? SoundOrder() : model.order
+        order.update(sounding: Set((sounding ?? []).map(\.id)), names: settings.apps, frozen: model.pointerOverSounds)
+        set(\.order, order)
+    }
+
+    // MARK: 메뉴와 화면이 함께 쓰는 동작
+
+    func finishSetup() {
+        settings.setupDone = true
+        settings.page = .playback
+        tick()
+    }
+
+    func perform(_ fix: StatusFix) {
+        switch fix {
+        case .privacy: openPrivacy()
+        case .music: openMusic()
+        case .devices: settings.page = .devices
+        case .playback: settings.page = .playback
+        }
+    }
+
+    func quit() { NSApp.terminate(nil) }
+
+    func revealExtension() {
+        NSWorkspace.shared.activateFileViewerSelecting([FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications/NonStopSound-extension")])
+    }
+
+    func openLogFolder() { NSWorkspace.shared.open(URL(fileURLWithPath: settings.logFolder)) }
+
+    func chooseLogFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.directoryURL = URL(fileURLWithPath: settings.logFolder)
+        panel.prompt = "선택"
+        if panel.runModal() == .OK, let url = panel.url { settings.logFolder = url.path }
     }
 
     /// 크롬에 설치된 YouTube Music 앱을 열고, 없으면 크롬 탭으로 연다.
@@ -288,6 +347,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSApp.activate(ignoringOtherApps: true)
             NSAlert(error: error).runModal()
         }
+        refreshModel()
     }
 }
 

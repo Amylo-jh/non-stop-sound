@@ -1,0 +1,339 @@
+import SwiftUI
+
+/// 앱의 창. 처음에는 간단한 설정을, 그 뒤로는 모든 기능을 화면별로 보인다.
+struct MainView: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var model: ViewModel
+    unowned let app: AppDelegate
+
+    var body: some View {
+        Group {
+            if settings.setupDone { pages } else { SetupView(settings: settings, app: app) }
+        }
+        .frame(minWidth: 640, minHeight: 440)
+    }
+
+    private var pages: some View {
+        NavigationSplitView {
+            List(selection: Binding<Page?>(get: { settings.page }, set: { if let page = $0 { settings.page = page } })) {
+                ForEach(Page.allCases) { page in
+                    HStack {
+                        Label(page.title, systemImage: page.icon).fixedSize()
+                        Spacer()
+                        if page == .status && model.needsAttention {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .foregroundStyle(Color.orange)
+                                .accessibilityLabel("확인 필요")
+                        }
+                    }
+                    .tag(page)
+                }
+            }
+            .navigationSplitViewColumnWidth(190)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(settings.page.title).font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 20).padding(.top, 14)
+                Form { content }.formStyle(.grouped)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .onHover { model.pointerOverSounds = $0 }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch settings.page {
+        case .playback: PlaybackPage(settings: settings, model: model, app: app)
+        case .devices: DevicesPage(settings: settings)
+        case .sounds: SoundsPage(settings: settings, model: model)
+        case .status: StatusPage(settings: settings, model: model, app: app)
+        case .log: LogPage(settings: settings, app: app)
+        case .general: GeneralPage(model: model, app: app)
+        }
+    }
+}
+
+/// 처음 켰을 때만 보이는 화면.
+private struct SetupView: View {
+    @ObservedObject var settings: Settings
+    unowned let app: AppDelegate
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                DevicesPage(settings: settings)
+                Section("크롬 연결") {
+                    StateLabel(ok: settings.chromeConnected, text: settings.chromeConnected ? "연결됨" : "연결 안 됨")
+                    if !settings.chromeConnected { ChromeSteps(app: app) }
+                }
+            }
+            .formStyle(.grouped)
+            Divider()
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    StateLabel(ok: settings.chromeConnected, text: settings.chromeConnected ? "크롬 연결됨" : "크롬 연결 안 됨 (목록 아래쪽에 방법이 있습니다)")
+                    Text("시작한 뒤 macOS가 물으면 소리 측정을 허용해 주세요. 크기만 확인하고 저장하지 않습니다.").foregroundStyle(.secondary)
+                }
+                .font(.callout).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("시작하기") { app.finishSetup() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!settings.hasDevice)
+            }
+            .padding(12)
+        }
+    }
+}
+
+private struct PlaybackPage: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var model: ViewModel
+    unowned let app: AppDelegate
+
+    var body: some View {
+        let power = settings.shownPower
+        Section {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: model.activity.icon).font(.title2).frame(width: 28).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.activity.text).font(.headline)
+                    Text(model.activity.detail).foregroundStyle(.secondary)
+                    if model.deaf {
+                        Label("다른 앱 소리는 감지하지 못하고 있습니다. 연결 및 권한을 확인해 주세요.", systemImage: "exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(Color.orange)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        Section {
+            Toggle("자동 전환", isOn: Binding(get: { power.isOn }, set: { settings.setEnabled($0) }))
+            LabeledContent("잠시 끄기") {
+                HStack {
+                    ForEach(Settings.pauses, id: \.minutes) { pause in
+                        Button(pause.short) { settings.pause(minutes: pause.minutes) }
+                            .disabled(!power.canPause)
+                            .accessibilityLabel(pause.title)
+                    }
+                }
+            }
+            if let end = power.end {
+                LabeledContent("\(Power.clock(end))에 자동으로 켜짐") {
+                    Button("지금 다시 켜기") { settings.setEnabled(true) }
+                }
+            }
+        }
+        Section {
+            LabeledContent("음악") { Button("YouTube Music 열기") { app.openMusic() } }
+        }
+    }
+}
+
+private struct DevicesPage: View {
+    @ObservedObject var settings: Settings
+
+    var body: some View {
+        Section {
+            Toggle("모든 기기", isOn: $settings.allDevices)
+            ForEach(settings.rows) { row in device(row) }
+        } header: {
+            Text("어떤 기기로 들을 때 음악을 이어 줄까요?")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("고른 기기로 소리가 나가고 있을 때만 동작합니다. 블루투스 기기는 연결하면 목록에 나타납니다.")
+                if !settings.hasDevice { Text("고른 기기가 없어 지금은 동작하지 않습니다.").foregroundStyle(Color.orange) }
+            }
+        }
+    }
+
+    private func device(_ row: DeviceRow) -> some View {
+        HStack {
+            Toggle(isOn: Binding(get: { settings.isChosen(row.id) }, set: { settings.choose(row, $0) })) {
+                Label {
+                    VStack(alignment: .leading) {
+                        Text(row.label)
+                        Text(row.connected ? row.kind.rawValue + (row.current ? " · 현재 출력 중" : "") : "연결 안 됨")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: row.kind.icon).frame(width: 22)
+                }
+            }
+            .toggleStyle(.checkbox)
+            .disabled(settings.allDevices)
+            Spacer()
+            if settings.failedTone == row.id { Text("재생 실패").font(.caption).foregroundStyle(.red) }
+            Button("테스트음") { settings.playTone(row) }
+                .disabled(!row.connected)
+                .accessibilityLabel("\(row.label) 테스트음")
+        }
+    }
+}
+
+private struct SoundsPage: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var model: ViewModel
+
+    var body: some View {
+        Section("지금 소리 나는 앱") {
+            if !model.listening {
+                Text("자동 전환이 동작할 때만 확인합니다.").foregroundStyle(.secondary)
+            } else if model.order.sounding.isEmpty {
+                Text("없음").foregroundStyle(.secondary)
+            }
+            ForEach(model.order.sounding, id: \.self) { row($0) }
+        }
+        Section {
+            ForEach(model.order.others, id: \.self) { row($0) }
+        } header: {
+            Text("소리를 낸 적 있는 앱")
+        } footer: {
+            Text("소리가 고른 시간 이상 이어질 때만 음악을 멈춥니다. 소리를 낸 앱은 자동으로 목록에 추가됩니다.")
+        }
+    }
+
+    @ViewBuilder private func row(_ id: String) -> some View {
+        if let row = model.rows[id] {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.name).lineLimit(1)
+                    Text(row.text).font(.caption).foregroundStyle(row.blocking ? Color.orange : Color.secondary)
+                }
+                Spacer()
+                ProgressView(value: row.level ?? 0)
+                    .frame(width: 70)
+                    .opacity(row.level == nil ? 0 : 1)
+                    .accessibilityHidden(row.level == nil)
+                    .accessibilityLabel("\(row.name) 소리 크기")
+                    .accessibilityValue(row.text)
+                Picker("\(row.name) 규칙", selection: Binding(get: { settings.delay(id) }, set: { settings.setRule(id, $0) })) {
+                    ForEach(Settings.delays, id: \.0) { Text($0.1).tag($0.0) }
+                }
+                .labelsHidden()
+                .frame(width: 110)
+            }
+        }
+    }
+}
+
+private struct StatusPage: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var model: ViewModel
+    unowned let app: AppDelegate
+
+    var body: some View {
+        Section {
+            ForEach(model.lines) { line in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: line.ok ? "checkmark.circle.fill" : "exclamationmark.circle")
+                        .foregroundStyle(line.ok ? Color.green : Color.orange)
+                        .accessibilityLabel(line.ok ? "정상" : "확인 필요")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(line.id).font(.caption).foregroundStyle(.secondary)
+                        Text(line.value)
+                        if let advice = line.advice { Text(advice).font(.callout).foregroundStyle(.secondary) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if let fix = line.fix { Button(fix.rawValue) { app.perform(fix) }.fixedSize() }
+                }
+            }
+        }
+        Section("크롬 확장 프로그램") {
+            if settings.chromeConnected {
+                LabeledContent("다시 설치할 때") {
+                    HStack {
+                        Button("연결 방법") { app.showChromeGuide() }
+                        Button("폴더 보기") { app.revealExtension() }
+                    }
+                }
+            } else {
+                ChromeSteps(app: app)
+            }
+        }
+    }
+}
+
+private struct LogPage: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var log = Log.shared
+    unowned let app: AppDelegate
+
+    var body: some View {
+        Section {
+            LabeledContent("최근 기록") {
+                HStack {
+                    Button("로그 보기") { app.showLog() }
+                    Button("로그 내보내기…") { app.exportLog() }
+                }
+            }
+        }
+        Section {
+            Toggle("로그를 파일로 저장", isOn: $settings.logToFile)
+            if settings.logToFile {
+                LabeledContent("폴더") {
+                    VStack(alignment: .trailing) {
+                        Text((settings.logFolder as NSString).abbreviatingWithTildeInPath)
+                            .lineLimit(1).truncationMode(.middle).help(settings.logFolder)
+                        HStack {
+                            Button("폴더 열기") { app.openLogFolder() }
+                            Button("바꾸기…") { app.chooseLogFolder() }
+                        }
+                    }
+                }
+                Picker("최대 용량", selection: $settings.logLimit) {
+                    ForEach([1, 5, 20], id: \.self) { Text("\($0) MB").tag($0) }
+                }
+                if let problem = log.problem {
+                    Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Color.orange)
+                }
+            }
+        } footer: {
+            Text("끄면 최근 1 MB까지만 메모리에 두고, 앱을 종료하면 사라집니다. 상태와 앱 이름만 남기며 곡 제목은 남기지 않습니다.")
+        }
+    }
+}
+
+private struct GeneralPage: View {
+    @ObservedObject var model: ViewModel
+    unowned let app: AppDelegate
+
+    var body: some View {
+        Section {
+            Toggle("로그인할 때 자동 실행", isOn: Binding(get: { model.login }, set: { _ in app.toggleLogin() }))
+        }
+        Section {
+            LabeledContent("버전", value: AppDelegate.version)
+            LabeledContent("도움말") { Button("사용법") { app.showGuide() } }
+        }
+        Section {
+            LabeledContent("Non-Stop Sound") { Button("종료") { app.quit() } }
+        } footer: {
+            Text("창을 닫아도 앱은 메뉴 막대에서 계속 동작합니다.")
+        }
+    }
+}
+
+private struct ChromeSteps: View {
+    unowned let app: AppDelegate
+    static let text = "1. 크롬 주소창에 chrome://extensions 를 입력하고 오른쪽 위 개발자 모드를 켭니다.\n2. 아래 버튼으로 연 폴더를 그 페이지로 끌어다 놓습니다.\n3. 30초쯤 안에 '연결됨'으로 바뀝니다."
+
+    var body: some View {
+        Text(Self.text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Button("확장 프로그램 폴더 보기") { app.revealExtension() }
+    }
+}
+
+extension AppDelegate { static let chromeSteps = ChromeSteps.text }
+
+private struct StateLabel: View {
+    let ok: Bool
+    let text: String
+    var body: some View {
+        Label(text, systemImage: ok ? "checkmark.circle.fill" : "exclamationmark.circle")
+            .foregroundStyle(ok ? Color.green : Color.orange)
+    }
+}
