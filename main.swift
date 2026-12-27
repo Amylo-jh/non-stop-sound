@@ -6,7 +6,8 @@ if Bridge.isRelay { Bridge.relay() }
 if CommandLine.arguments.contains("--self-test") {
     let passed = [Switcher.selfTest(), Log.selfTest(), Power.selfTest(), StatusFacts.selfTest(),
                   Reading.selfTest(), SoundLog.selfTest(), Activity.selfTest(), SoundOrder.selfTest(),
-                  AppIcon.selfTest(), Hold.selfTest(), Sensitivity.selfTest(), Preview.selfTest(), Notice.selfTest(), ExtensionUpdate.selfTest()]
+                  AppIcon.selfTest(), Hold.selfTest(), Sensitivity.selfTest(), Preview.selfTest(), Notice.selfTest(), ExtensionUpdate.selfTest(),
+                  ReleaseCheck.selfTest(), AboutInfo.selfTest()]
     exit(passed.contains(false) ? 1 : 0)
 }
 if CommandLine.arguments.contains("--icons") { AppIcon.all.forEach { print($0.file) }; exit(0) }      // build.sh가 쓴다
@@ -44,7 +45,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private(set) lazy var logWindow = TextWindow(title: "로그", size: NSSize(width: 640, height: 420),
                                                  font: .monospacedSystemFont(ofSize: 11, weight: .regular),
                                                  button: "내보내기…") { [weak self] in self?.exportLog() }
-    private let model = ViewModel()
+    private(set) lazy var aboutWindow: NSWindow = {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: AboutView(settings: settings, model: model, app: self)))
+        window.title = "Non-Stop Sound 정보"
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        return window
+    }()
+    let model = ViewModel()
     private var item: NSStatusItem!
     private var timer: Timer?
     private var activity: NSObjectProtocol?
@@ -60,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let notice = NoticePlayer()
     private var noticePreviewAt = Date.distantPast
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
     /// 지금 소리가 나는 앱들. 소리를 확인하지 않는 동안에는 nil이다.
     private(set) var sounding: [SoundingApp]?
     private var lastLog = ""
@@ -516,6 +525,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                            configuration: NSWorkspace.OpenConfiguration())
         }
     }
+
+    func openLink(_ url: URL) { NSWorkspace.shared.open(url) }
 
     func openPrivacy() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)

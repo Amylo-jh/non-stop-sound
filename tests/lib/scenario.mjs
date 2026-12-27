@@ -44,6 +44,8 @@ async function start() {
   cpSync(`${root}/icons`, `${app}/Contents/Resources/icons`, { recursive: true });
   cpSync(`${root}/Info.plist`, `${app}/Contents/Info.plist`);
   execFileSync("plutil", ["-replace", "CFBundleIdentifier", "-string", id, `${app}/Contents/Info.plist`]);
+  // 이 맥의 가짜 GitHub에 http로 물을 수 있게 한다. 배포하는 앱에는 없다.
+  execFileSync("plutil", ["-insert", "NSAppTransportSecurity", "-json", '{"NSAllowsLocalNetworking":true}', `${app}/Contents/Info.plist`]);
   execFileSync("codesign", ["--force", "--sign", "-", app], { stdio: "ignore" });
   copyExtension(`${base}/ext`);
   for (const key of ["setupDone", "allDevices"]) defaults("write", id, key, "-bool", "true");
@@ -115,6 +117,11 @@ const t = {
     await tab.eval('document.querySelector("audio").play().then(() => 1)', true);
     return tab;
   },
+  /** 정보 창에 보일 값. 최신 버전은 가짜 GitHub에 묻는다. */
+  about: (values = {}) => t.signal("about", JSON.stringify({ api: `http://127.0.0.1:${pages.port}`, ...values })),
+  /** 가짜 GitHub의 다음 답 { status, body, delay, location }과 지금까지 받은 요청들. */
+  github: (answer) => Object.assign(pages.github, { status: 200, body: "", delay: 0, location: undefined }, answer),
+  requests: () => pages.github.requests,
   held: () => { const log = read(); return log.lastIndexOf("음악을 멈춰 둠") > log.lastIndexOf("멈춰 두기 끝"); },
   staysPaused: async (music, ms) => {
     for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await music.playing()) return false;
@@ -124,7 +131,7 @@ const t = {
   cutConnection: () => execFileSync("pkill", ["-f", `${app}/.*chrome-extension`]),
   /** 창을 그림으로 저장소의 build/screens에 남긴다. */
   shot: async (file, from = "window") => {
-    t.signal(from === "window" ? "shot" : from);
+    t.signal(from === "frames" ? from : `shot-${from}`);
     const got = await until(() => existsSync(`${base}/${from}.png`), 4000);
     mkdirSync(`${root}/build/screens`, { recursive: true });
     if (got) { cpSync(`${base}/${from}.png`, `${root}/build/screens/${file}.png`); rmSync(`${base}/${from}.png`); }

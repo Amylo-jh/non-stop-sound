@@ -1,0 +1,117 @@
+import SwiftUI
+
+/// 정보 창에 보일 개발자 소개와 저장소. 여기 세 줄만 채우면 된다. 비워 둔 것은 창에 보이지 않는다.
+struct AboutInfo {
+    var introduction = ""       // 개발자 소개. 여러 줄이어도 된다
+    var github = ""             // "https://github.com/이름"
+    var repository = ""         // "이름/저장소". 최신 버전 확인에 쓴다
+
+    static let current = AboutInfo()
+
+    /// GitHub 주소가 맞을 때만 값이 있다.
+    var link: URL? {
+        guard let parts = URLComponents(string: github), parts.scheme == "https", parts.host == "github.com",
+              parts.user == nil, parts.password == nil, parts.port == nil, parts.path.count > 1 else { return nil }
+        return parts.url
+    }
+
+    /// "이름/저장소" 꼴일 때만 값이 있다.
+    var project: String? {
+        let parts = repository.split(separator: "/", omittingEmptySubsequences: false)
+        let allowed = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.")
+        guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && allowed.isSuperset(of: $0) }) else { return nil }
+        return repository
+    }
+
+    /// 새 버전을 받는 페이지. GitHub의 답과 상관없이 늘 우리 저장소의 주소다.
+    var releasePage: URL? { project.flatMap { URL(string: "https://github.com/\($0)/releases/latest") } }
+
+    static func selfTest() -> Bool {
+        var ok = true
+        func check(_ passed: Bool, _ label: String) {
+            print("\(passed ? "ok  " : "FAIL") 정보 창: \(label)")
+            if !passed { ok = false }
+        }
+        func link(_ text: String) -> URL? { AboutInfo(github: text).link }
+        func project(_ text: String) -> String? { AboutInfo(repository: text).project }
+        check(link("https://github.com/someone")?.absoluteString == "https://github.com/someone", "GitHub 주소를 연다")
+        check(["", "github.com/a", "http://github.com/a", "https://github.com", "https://github.com/", "https://github.com.example.com/a",
+               "https://github.com@example.com/a", "https://a:b@github.com/a", "https://github.com:8443/a", "file:///etc/hosts"].allSatisfy { link($0) == nil },
+              "GitHub이 아닌 주소는 보이지 않는다")
+        check(project("some-one/my.app_1") != nil && ["", "a", "a/", "/a", "a/b/c", "a/..", "a b/c", "a/b?x", "a/b#c", "가/나"].allSatisfy { project($0) == nil },
+              "이름/저장소 꼴만 저장소로 본다")
+        check(AboutInfo(repository: "a/b").releasePage?.absoluteString == "https://github.com/a/b/releases/latest" && AboutInfo().releasePage == nil,
+              "새 버전 주소는 정한 저장소로만 만든다")
+        let now = AboutInfo.current
+        check((now.github.isEmpty || now.link != nil) && (now.repository.isEmpty || now.project != nil), "채워 둔 주소와 저장소의 꼴이 맞다")
+        return ok
+    }
+}
+
+/// 정보 창의 내용.
+struct AboutView: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var model: ViewModel
+    unowned let app: AppDelegate
+
+    var body: some View {
+        let info = AboutInfo.current
+        VStack(spacing: 14) {
+            Image(nsImage: AppIcon.image(settings.icon) ?? NSApp.applicationIconImage).resizable().interpolation(.high)
+                .frame(width: 96, height: 96).accessibilityHidden(true)
+            VStack(spacing: 3) {
+                Text("Non-Stop Sound").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text("버전 \(AppDelegate.version) (빌드 \(AppDelegate.build))").foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            if !info.introduction.isEmpty { introduction(info.introduction) }
+            if let link = info.link {
+                Button { app.openLink(link) } label: { Label("GitHub", systemImage: "arrow.up.right.square") }
+                    .help(link.absoluteString)
+            }
+            if info.project != nil { release }
+            Text("MIT 라이선스").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 22)
+        .frame(width: 340)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 소개가 길면 창이 화면을 넘지 않게 안에서 넘겨 본다.
+    @ViewBuilder private func introduction(_ text: String) -> some View {
+        let words = Text(text).multilineTextAlignment(.center).textSelection(.enabled).frame(maxWidth: .infinity)
+        if text.count > 200 || text.filter({ $0 == "\n" }).count > 6 {
+            ScrollView { words.padding(.trailing, 8) }.frame(height: 150)
+        } else {
+            words.fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var release: some View {
+        VStack(spacing: 8) {
+            Button("최신 버전 확인") { app.checkRelease() }.disabled(model.release == .checking)
+            if model.release != .idle {
+                Text(model.release.text).font(.callout).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+            if case .newer = model.release {
+                Button("새 버전 보기") { app.openRelease() }.buttonStyle(.borderedProminent)
+            }
+        }
+    }
+}
+
+/// 왼쪽 목록 아래의 줄. 정보 창을 연다.
+struct AboutRow: View {
+    @ObservedObject var model: ViewModel
+    unowned let app: AppDelegate
+
+    var body: some View {
+        WideButton(label: "Non-Stop Sound 정보", value: "버전 \(AppDelegate.version)", hovered: $model.overAbout) { app.showAbout() } content: {
+            Image(systemName: "info.circle").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Non-Stop Sound 정보").font(.subheadline).lineLimit(1).minimumScaleFactor(0.8)
+                Text("버전 \(AppDelegate.version)").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 4).padding(.vertical, 6)
+    }
+}

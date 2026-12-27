@@ -31,10 +31,14 @@ struct AppIcon: Identifiable, Equatable {
         files.first { $0 == file } ?? files.first
     }
 
+    static func image(_ file: String?) -> NSImage? {
+        let file = chosen(file, from: available.map(\.icon.file))
+        return available.first { $0.icon.file == file }?.image
+    }
+
     /// 실행 중인 앱의 아이콘만 바꾼다. 설치된 앱을 고치면 서명이 깨져 소리 측정 권한이 풀린다.
     static func apply(_ file: String?) {
-        let file = chosen(file, from: available.map(\.icon.file))
-        NSApp.applicationIconImage = available.first { $0.icon.file == file }?.image
+        NSApp.applicationIconImage = image(file)
     }
 
     static func selfTest() -> Bool {

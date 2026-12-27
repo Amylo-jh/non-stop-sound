@@ -65,27 +65,16 @@ private struct DisclosureRow: View {
     @Binding var hovered: Bool
 
     var body: some View {
-        Button { toggle() } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(open ? 90 : 0))
-                    .frame(width: 12)
-                Text(title)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 6).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(hovered ? 0.08 : 0)))
-            .contentShape(Rectangle())
+        WideButton(label: title, value: open ? "펼쳐짐" : "접힘", hovered: $hovered) {
+            withAnimation(.easeOut(duration: 0.15)) { open.toggle() }
+        } content: {
+            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+                .rotationEffect(.degrees(open ? 90 : 0))
+                .frame(width: 12)
+            Text(title)
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, -6).padding(.vertical, -4)      // 칸의 가장자리 가까이까지 눌리게 한다
-        .onHover { hovered = $0 }
-        .onKeyPress(keys: [.space, .return], phases: .down) { _ in toggle(); return .handled }
-        .accessibilityLabel(title)
-        .accessibilityValue(open ? "펼쳐짐" : "접힘")
     }
-
-    private func toggle() { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } }
 }
 
 private struct SoundTitle: View {

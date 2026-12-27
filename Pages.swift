@@ -29,6 +29,7 @@ struct MainView: View {
                     .tag(page)
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { AboutRow(model: model, app: app) }
             .navigationSplitViewColumnWidth(190)
             .toolbar(removing: .sidebarToggle)
         } detail: {
@@ -52,6 +53,32 @@ struct MainView: View {
         case .log: LogPage(settings: settings, app: app)
         case .general: GeneralPage(settings: settings, model: model, app: app)
         }
+    }
+}
+
+/// 줄 전체가 눌리는 버튼. 포인터를 올리면 밝아지고, 초점이 있으면 스페이스와 리턴으로도 눌린다.
+struct WideButton<Content: View>: View {
+    let label: String
+    let value: String
+    @Binding var hovered: Bool
+    let action: () -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                content
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(hovered ? 0.08 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .onKeyPress(keys: [.space, .return], phases: .down) { _ in action(); return .handled }
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
     }
 }
 

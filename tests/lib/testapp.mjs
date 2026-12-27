@@ -8,6 +8,9 @@ const EDITS = {
     ['hostName = "local.nonstopsound"', 'hostName = "local.nonstopsound.test"'],
     ['FileManager.default.homeDirectoryForCurrentUser\n        .appendingPathComponent("Library/Application Support")', "testBase"],
   ],
+  // 소개와 저장소, GitHub 대신 물을 서버를 "about" 파일로 정한다.
+  "About.swift": [["static let current = AboutInfo()", "static var current: AboutInfo { testAbout() }"]],
+  "Release.swift": [['static let api = "https://api.github.com"', 'static var api: String { testValue("about", "api") }']],
   "Extension.swift": [
     ['FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/NonStopSound-extension")', 'testBase.appendingPathComponent("ext")'],
   ],
@@ -22,7 +25,8 @@ const EDITS = {
   "main.swift": [
     ["let output = Audio.currentOutput()\n        watchOutput", "testHook()\n        let output = testOutput()\n        watchOutput"],
     ["gate.apply(listener.measure(running), settings", "gate.apply(listener.measure(running) + testOther(), settings"],
-    // 개발자의 크롬을 열지 않는다.
+    // 개발자의 크롬과 브라우저를 열지 않는다.
+    ["{ NSWorkspace.shared.open(url) }", '{ Log.shared.add("시험: 링크 열기 \\(url.absoluteString)") }'],
     ["    func openMusic() {\n", '    func openMusic() {\n        Log.shared.add("시험: 음악 열기")\n        if true { return }\n'],
   ],
 };

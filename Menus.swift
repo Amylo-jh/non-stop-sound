@@ -130,10 +130,7 @@ extension AppDelegate {
             LiveMenu(name) { [weak self] in
                 guard let self else { return [] }
                 return [
-                    ActionItem("\(name) 정보") {
-                        NSApp.activate(ignoringOtherApps: true)
-                        NSApp.orderFrontStandardAboutPanel(nil)
-                    },
+                    ActionItem("\(name) 정보") { [weak self] in self?.showAbout() },
                     .separator(),
                     ActionItem("설정…", key: ",") { [weak self] in self?.openSettings() },
                     self.loginItem(),
@@ -214,6 +211,24 @@ extension AppDelegate {
         front()
         guideWindow.show(Self.guide, atEnd: false)
     }
+
+    func showAbout() {
+        front()
+        if model.release != .checking { model.release = .idle }
+        if !aboutWindow.isVisible { aboutWindow.center() }
+        aboutWindow.makeKeyAndOrderFront(nil)
+    }
+
+    func checkRelease() {
+        guard model.release != .checking, let project = AboutInfo.current.project else { return }
+        model.release = .checking
+        ReleaseCheck.ask(project, current: Self.version) { [weak self] result in
+            self?.model.release = result
+            Log.shared.add("최신 버전 확인: \(result.text)")
+        }
+    }
+
+    func openRelease() { AboutInfo.current.releasePage.map(openLink) }
 
     func showChromeGuide() {
         front()

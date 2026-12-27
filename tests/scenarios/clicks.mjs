@@ -29,6 +29,11 @@ export default async (t) => {
     t.ok(await open(false), "스페이스로 접는다");
   }
 
+  t.ok(!now().includes("정보 창 true"), "정보 창은 아직 열리지 않았다");
+  t.signal("click", "Non-Stop Sound 정보|0.95");
+  t.ok(await t.until(() => now().includes("정보 창 true"), 2500), "왼쪽 아래 줄의 빈 곳을 눌러 정보 창을 연다");
+  t.signal("close-about");
+
   t.signal("choose-devices");
   t.signal("page-devices");
   await t.sleep(1200);

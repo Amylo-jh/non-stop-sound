@@ -29,20 +29,23 @@ extension AppDelegate {
         // 내용은 "누를 것의 이름|가로 위치(0~1)". 이름을 비우면 첫 체크 상자다.
         if let text = try? String(contentsOf: testBase.appendingPathComponent("click"), encoding: .utf8), take("click") {
             let parts = text.components(separatedBy: "|")
-            testClick(window, parts[0], Double(parts[1]) ?? 0.5)
+            testClick([window, aboutWindow].filter(\.isVisible), parts[0], Double(parts[1]) ?? 0.5)
         }
         if let key = try? String(contentsOf: testBase.appendingPathComponent("key"), encoding: .utf8), take("key") { testKey(window, key) }
-        if testHas("watch-ui") { Log.shared.add("시험 화면: 펼침 \(model.showDetails), 고른 기기 \(settings.devices.count), 아이콘 \(settings.icon ?? "기본"), 초점 \(testFocus())") }
+        if testHas("watch-ui") { Log.shared.add("시험 화면: 펼침 \(model.showDetails), 고른 기기 \(settings.devices.count), 아이콘 \(settings.icon ?? "기본"), 정보 창 \(aboutWindow.isVisible), 초점 \(testFocus())") }
         if take("details") { model.showDetails = true }
         for (width, height) in [(760, 560), (640, 440), (760, 1250)] where take("size-\(width)x\(height)") {
             window.setContentSize(NSSize(width: width, height: height))
         }
         if take("dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         if take("light") { NSApp.appearance = NSAppearance(named: .aqua) }
-        if take("shot"), let view = window.contentView?.superview, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+        for (name, target) in [("window", window!), ("about", aboutWindow)] where take("shot-" + name) {
+            guard let view = target.contentView?.superview, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
             view.cacheDisplay(in: view.bounds, to: image)
-            testSave(image.tiffRepresentation, "window.png")
+            testSave(image.tiffRepresentation, name + ".png")
         }
+        if take("open-about") { showAbout() }
+        if take("close-about") { aboutWindow.close() }
         if take("frames") { testSave(testFrames().tiffRepresentation, "frames.png") }
     }
 }

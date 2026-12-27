@@ -14,6 +14,16 @@ func testOther() -> [Reading] {
     return [Reading(id: "other", name: "다른 앱", measure: .peak(text.flatMap(Float.init) ?? 0.5))]
 }
 
+/// JSON 파일에서 값 하나를 읽는다. 없으면 빈 글이다.
+func testValue(_ file: String, _ key: String) -> String {
+    let data = try? Data(contentsOf: testBase.appendingPathComponent(file))
+    return data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }?[key] ?? ""
+}
+
+func testAbout() -> AboutInfo {
+    AboutInfo(introduction: testValue("about", "introduction"), github: testValue("about", "github"), repository: testValue("about", "repository"))
+}
+
 /// "device2" 파일이 있으면 출력 기기가 바뀐 것으로 친다.
 func testOutput() -> OutputDevice? {
     OutputDevice(uid: testHas("device2") ? "u2" : "u1", name: "시험 기기", kind: .other)
@@ -47,7 +57,7 @@ func testSave(_ data: Data?, _ name: String) {
 }
 
 /// 창에서 이름이 맞는 것을 찾아 정한 가로 위치를 진짜 클릭처럼 누른다.
-func testClick(_ window: NSWindow, _ label: String, _ at: Double) {
+func testClick(_ windows: [NSWindow], _ label: String, _ at: Double) {
     // SwiftUI는 손쉬운 사용 도구가 붙었을 때에만 요소를 만든다.
     NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
     var seen: [String] = []
@@ -62,7 +72,9 @@ func testClick(_ window: NSWindow, _ label: String, _ at: Double) {
         for child in get("accessibilityChildren", [Any].self) ?? [] { if let found = find(child, depth + 1) { return found } }
         return nil
     }
-    guard let frame = find(window, 0) else { return Log.shared.add("시험 클릭: 찾지 못함 \(label) / \(seen.joined(separator: " "))") }
+    var hit: (window: NSWindow, frame: NSRect)?
+    for window in windows where hit == nil { hit = find(window, 0).map { (window, $0) } }
+    guard let (window, frame) = hit else { return Log.shared.add("시험 클릭: 찾지 못함 \(label) / \(seen.joined(separator: " "))") }
     let point = window.convertPoint(fromScreen: NSPoint(x: frame.minX + frame.width * at, y: frame.midY))
     Log.shared.add("시험 클릭: \(label) 너비 \(Int(frame.width))")
     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {

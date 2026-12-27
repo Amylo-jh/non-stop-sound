@@ -53,8 +53,14 @@ const music = `<!doctype html><title>music</title>
 const other = `<!doctype html><title>other</title><audio loop src="/long.wav"></audio>`;
 
 export async function servePages() {
+  const github = { status: 200, body: "", delay: 0, requests: [] };
   const sounds = { long: wav(60), short: wav(3) };
   const server = http.createServer((request, response) => {
+    if (request.url.startsWith("/repos/")) {
+      github.requests.push({ url: request.url, headers: request.headers });
+      const { status, body, delay, location } = github;
+      return setTimeout(() => { response.writeHead(status, { "content-type": "application/json", ...(location && { location }) }); response.end(body); }, delay);
+    }
     const sound = sounds[/^\/(long|short)\.wav/.exec(request.url)?.[1]];
     if (!sound) {
       response.setHeader("content-type", "text/html; charset=utf-8");
@@ -67,5 +73,5 @@ export async function servePages() {
     response.end(sound.subarray(from, to + 1));
   });
   await new Promise((resolve) => server.listen(0, resolve));
-  return { port: server.address().port, close: () => { server.closeAllConnections(); server.close(); } };
+  return { github, port: server.address().port, close: () => { server.closeAllConnections(); server.close(); } };
 }
