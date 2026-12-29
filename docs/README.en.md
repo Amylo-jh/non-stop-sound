@@ -12,7 +12,7 @@ When you change one, change the others in the same commit. The words in the pict
 
 <p align="center"><a href="https://github.com/Amylo-jh/non-stop-sound/releases/latest"><b>Download the latest version</b></a><br>macOS 14.4 or later · Google Chrome 116 or later · Free and open source</p>
 
-> **This is a beta.** For now, installing takes a few extra steps (macOS blocks the first opening, and you add the Chrome extension by hand), and you may need to allow the sound permission again after an update.
+> **This is a beta.** For now, installing takes a few extra steps (macOS blocks the first opening, and you add the Chrome extension by hand), and you may need to allow the sound permission again after an update. If you get stuck, check the [FAQ and known issues](#faq-and-known-issues) first.
 
 ## Quick install
 
@@ -67,9 +67,70 @@ Open YouTube Music in Chrome and play a song. That's it. Carry on as usual.
 
 Everything else, such as ignoring an app or choosing how loud a sound has to be, is under **Settings** in the menu bar icon.
 
-**Not working?** Open **Status** in the app window. It shows what's wrong, with buttons to fix it. If the music pauses for other tabs but not for other apps, the audio recording permission is the usual cause.
+**Not working?** Open **Status** in the app window. It shows what's wrong, with buttons to fix it. Common problems are collected [below](#faq-and-known-issues).
 
 The app is available in English, Japanese, Korean, Spanish and Traditional Chinese. It follows your macOS language, and you can change it on the **General** page.
+
+## FAQ and known issues
+
+Click what you're seeing to open it.
+
+<details>
+<summary><b>Two copies of YouTube Music play at once</b></summary>
+
+If you play YouTube Music both in its app (the one installed from Chrome) and in a Chrome tab, the songs overlap. Non-Stop Sound treats both as your music, so starting one doesn't pause the other. The same happens with two tabs.
+
+**Play in the app or in one tab only, and pause the other yourself.** When you play another video, both pause, though one may take about 2 seconds longer. When the video ends, only one of them resumes.
+
+</details>
+
+<details>
+<summary><b>macOS blocks the app the first time</b></summary>
+
+The app isn't notarized, so this happens once. Follow step 1 of the [quick install](#quick-install): click **Done**, then **Open Anyway** in System Settings.
+
+</details>
+
+<details>
+<summary><b>The music stopped pausing for other apps after an update</b></summary>
+
+If it pauses for other Chrome tabs but not for other apps, the **System Audio Recording** permission is the usual cause. macOS withdraws it with every update.
+
+1. Open **System Settings > Privacy & Security > Screen & System Audio Recording**.
+2. Turn on Non-Stop Sound in the **System Audio Recording Only** list. If it's already on, turn it off and on.
+3. Click **Reopen** in the app.
+
+If the permission is there, the sound may be quieter than your threshold, or you may have set that app to be ignored. Check the **App Sounds** page.
+
+</details>
+
+<details>
+<summary><b>It says I'm on a call when I'm not</b></summary>
+
+If you use voice typing in Chrome while a Google Meet, Teams, Zoom or Discord website is open, it counts as a call. The app can tell that Chrome is using the microphone, but not which tab. Close the call site's tab and the music resumes.
+
+</details>
+
+<details>
+<summary><b>Does it work with Spotify?</b></summary>
+
+You can choose it, but it's still experimental. See **Spotify (experimental)** under [Details](#details).
+
+</details>
+
+<details>
+<summary><b>Other known limits</b></summary>
+
+- It controls YouTube Music only in Google Chrome. Sound from other browsers is treated like sound from any other app.
+- If you add the extension to several Chrome profiles, only the first one to connect works.
+- The app judges whether you paused the music or the playlist ended from the state of the YouTube Music page. This can go wrong if the site changes. Automated tests use a mock page, not the real site.
+- Sensitivity can't be applied to other Chrome tabs. Even a very quiet sound can pause the music.
+- It is built to run on Intel Macs too, but hasn't been tested on one.
+- Apart from Korean, the app’s translations haven’t been checked by native speakers.
+
+</details>
+
+Something else? Tell us in [Issues](https://github.com/Amylo-jh/non-stop-sound/issues). Just what you were doing and what happened is a big help.
 
 ## Details
 
@@ -161,7 +222,7 @@ Choose on the **General** page. The app checks once a day or once a week. It als
 
 The app installs a download only after verifying its signature with a public key built into the app, and goes back to your old version if the new one doesn't open. Your settings stay. The app also replaces the Chrome extension and has it reload.
 
-**macOS withdraws the System Audio Recording permission with every update.** Without notarization and a developer certificate, each version looks like a different app. Until you allow it again, the music won't pause for other apps. Go to **System Settings > Privacy & Security > Screen & System Audio Recording** and turn on Non-Stop Sound in the **System Audio Recording Only** list. If it's already on, turn it off and on. Then click **Reopen** in the app.
+**macOS withdraws the System Audio Recording permission with every update.** Without notarization and a developer certificate, each version looks like a different app. The [FAQ](#faq-and-known-issues) shows how to allow it again.
 
 </details>
 
@@ -194,18 +255,6 @@ The bottom of the Log page shows the last 300 lines live, and **Show Log** opens
 If you turn on **Save the log to a file**, it is also saved to `NonStopSound.log` in the folder you choose. Past the size you set (1, 5 or 20 MB), the oldest lines are removed. The default folder is `~/Library/Logs/NonStopSound`.
 
 The log records when each app's sound starts and ends, its level and length, why the music paused or resumed, commands sent to the music tab and their results, and changes to permissions and connections. It never records song titles or tab information. Each app gets at most 10 lines a minute, and the rest are summed up as a count.
-
-</details>
-
-<details>
-<summary><b>Known limits</b></summary>
-
-- It controls YouTube Music only in Google Chrome. Sound from other browsers is treated like sound from any other app.
-- If you add the extension to several Chrome profiles, only the first one to connect works.
-- The app judges whether you paused the music or the playlist ended from the state of the YouTube Music page. This can go wrong if the site changes. Automated tests use a mock page, not the real site.
-- Sensitivity can't be applied to other Chrome tabs. Even a very quiet sound can pause the music.
-- It is built to run on Intel Macs too, but hasn't been tested on one.
-- Apart from Korean, the app’s translations haven’t been checked by native speakers.
 
 </details>
 

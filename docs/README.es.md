@@ -12,7 +12,7 @@ Si cambias una, cambia las demás en el mismo commit. Los textos del dibujo est�
 
 <p align="center"><a href="https://github.com/Amylo-jh/non-stop-sound/releases/latest"><b>Descargar la última versión</b></a><br>macOS 14.4 o posterior · Google Chrome 116 o posterior · Gratis y de código abierto</p>
 
-> **Es una versión beta.** Por ahora la instalación lleva algún paso más (macOS bloquea la primera apertura y la extensión de Chrome se añade a mano), y puede que tengas que volver a permitir el acceso al sonido tras una actualización.
+> **Es una versión beta.** Por ahora la instalación lleva algún paso más (macOS bloquea la primera apertura y la extensión de Chrome se añade a mano), y puede que tengas que volver a permitir el acceso al sonido tras una actualización. Si algo se te resiste, mira primero las [preguntas frecuentes y problemas conocidos](#preguntas-frecuentes-y-problemas-conocidos).
 
 ## Instalación rápida
 
@@ -67,9 +67,70 @@ Abre YouTube Music en Chrome y pon una canción. Ya está. Sigue a lo tuyo.
 
 Lo demás, como ignorar una app o decidir a partir de qué volumen reacciona, está en **Ajustes**, en el icono de la barra de menús.
 
-**¿No funciona?** Abre **Estado** en la ventana de la app. Verás qué falla y botones para arreglarlo. Si la música solo no se pausa con otras apps, casi siempre es por el permiso para medir el sonido.
+**¿No funciona?** Abre **Estado** en la ventana de la app. Verás qué falla y botones para arreglarlo. Los problemas más comunes están reunidos [más abajo](#preguntas-frecuentes-y-problemas-conocidos).
 
 La app está en español, inglés, japonés, coreano y chino tradicional. Sigue el idioma de macOS y puedes cambiarlo en la pantalla **General**.
+
+## Preguntas frecuentes y problemas conocidos
+
+Pulsa lo que te está pasando para abrirlo.
+
+<details>
+<summary><b>Suenan dos YouTube Music a la vez</b></summary>
+
+Si pones YouTube Music en su app (la que se instala desde Chrome) y también en una pestaña de Chrome, las canciones se solapan. Non-Stop Sound considera que ambas son tu música, así que al poner una no pausa la otra. Pasa lo mismo con dos pestañas.
+
+**Pon la música solo en la app o en una pestaña, y pausa tú la otra.** Si pones otro vídeo se pausan las dos, aunque una puede tardar unos 2 segundos más. Cuando el vídeo termina, solo sigue una de ellas.
+
+</details>
+
+<details>
+<summary><b>macOS bloquea la app la primera vez</b></summary>
+
+La app no está certificada por Apple, así que ocurre una vez. Sigue el paso 1 de la [instalación rápida](#instalación-rápida): pulsa **Aceptar** (o **Listo**) y luego **Abrir igualmente** en Ajustes del Sistema.
+
+</details>
+
+<details>
+<summary><b>Tras actualizar, la música no se pausa con otras apps</b></summary>
+
+Si se pausa con otras pestañas de Chrome pero no con otras apps, casi siempre es por el permiso de **grabación del audio del sistema**. macOS lo retira en cada actualización.
+
+1. Abre **Ajustes del Sistema > Privacidad y seguridad > Grabación de pantalla y del audio del sistema**.
+2. Activa Non-Stop Sound en la lista **Solo grabación del audio del sistema**. Si ya está activada, desactívala y actívala.
+3. Pulsa **Volver a abrir** en la app.
+
+Si el permiso está concedido, puede que el sonido sea más bajo que el nivel elegido o que hayas decidido ignorar esa app. Míralo en la pantalla **Sonido de apps**.
+
+</details>
+
+<details>
+<summary><b>Dice que estoy en una llamada y no es así</b></summary>
+
+Si dictas texto en Chrome con una web de Google Meet, Teams, Zoom o Discord abierta, cuenta como llamada. La app sabe que Chrome usa el micrófono, pero no en qué pestaña. Cierra la pestaña de la web de llamadas y la música seguirá.
+
+</details>
+
+<details>
+<summary><b>¿Funciona con Spotify?</b></summary>
+
+Puedes elegirlo, pero todavía es experimental. Consulta **Spotify (experimental)** en [En detalle](#en-detalle).
+
+</details>
+
+<details>
+<summary><b>Otras limitaciones conocidas</b></summary>
+
+- Solo controla YouTube Music en Google Chrome. El sonido de otros navegadores se trata como el de cualquier otra app.
+- Si añades la extensión a varios perfiles de Chrome, solo funciona el primero que se conecta.
+- Que la hayas pausado tú o que haya acabado la lista se deduce del estado de la página de YouTube Music. Puede fallar si el sitio cambia. Las pruebas automáticas usan una página simulada, no el sitio real.
+- No se puede aplicar la sensibilidad a las demás pestañas de Chrome. Hasta un sonido muy bajo puede pausar la música.
+- También se compila para Mac con Intel, pero no se ha probado en ninguno.
+- Salvo el coreano, las traducciones de la app no las ha revisado un hablante nativo.
+
+</details>
+
+¿Te pasa otra cosa? Cuéntanoslo en [Issues](https://github.com/Amylo-jh/non-stop-sound/issues). Con decir qué hacías y qué pasó ya ayudas mucho.
 
 ## En detalle
 
@@ -161,7 +222,7 @@ Se eligen en la pantalla **General**. La app comprueba si hay versiones nuevas u
 
 Lo descargado solo se instala tras verificar su firma con una clave pública incluida en la app, y si la versión nueva no arranca se vuelve a la anterior. Los ajustes se conservan. La app también cambia la extensión por la nueva y hace que se recargue.
 
-**macOS retira el permiso de grabación del audio del sistema en cada actualización.** Sin la certificación de Apple ni un certificado de desarrollador, cada versión parece una app distinta. Hasta que lo permitas de nuevo, la música no se pausará con otras apps. Ve a **Ajustes del Sistema > Privacidad y seguridad > Grabación de pantalla y del audio del sistema** y activa Non-Stop Sound en la lista **Solo grabación del audio del sistema**. Si ya está activada, desactívala y actívala. Después pulsa **Volver a abrir** en la app.
+**macOS retira el permiso de grabación del audio del sistema en cada actualización.** Sin la certificación de Apple ni un certificado de desarrollador, cada versión parece una app distinta. En las [preguntas frecuentes](#preguntas-frecuentes-y-problemas-conocidos) se explica cómo volver a permitirlo.
 
 </details>
 
@@ -194,18 +255,6 @@ La parte inferior de la pantalla de registro muestra en directo las últimas 300
 Si activas **Guardar el registro en un archivo**, también se guarda en `NonStopSound.log`, en la carpeta que elijas. Al superar el tamaño fijado (1, 5 o 20 MB) se borran las líneas más antiguas. La carpeta predeterminada es `~/Library/Logs/NonStopSound`.
 
 Registra cuándo empieza y acaba el sonido de cada app, su volumen y duración, por qué se pausó o siguió la música, las órdenes enviadas a la pestaña de música y su resultado, y los cambios de permisos y conexión. No registra títulos de canciones ni datos de las pestañas. Cada app tiene un máximo de 10 líneas por minuto y el resto se resume en un número.
-
-</details>
-
-<details>
-<summary><b>Limitaciones conocidas</b></summary>
-
-- Solo controla YouTube Music en Google Chrome. El sonido de otros navegadores se trata como el de cualquier otra app.
-- Si añades la extensión a varios perfiles de Chrome, solo funciona el primero que se conecta.
-- Que la hayas pausado tú o que haya acabado la lista se deduce del estado de la página de YouTube Music. Puede fallar si el sitio cambia. Las pruebas automáticas usan una página simulada, no el sitio real.
-- No se puede aplicar la sensibilidad a las demás pestañas de Chrome. Hasta un sonido muy bajo puede pausar la música.
-- También se compila para Mac con Intel, pero no se ha probado en ninguno.
-- Salvo el coreano, las traducciones de la app no las ha revisado un hablante nativo.
 
 </details>
 
